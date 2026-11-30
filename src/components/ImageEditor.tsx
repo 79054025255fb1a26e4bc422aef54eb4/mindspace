@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Image } from 'expo-image';
 import {
   GestureResponderEvent,
-  Image,
   Modal,
   PanResponder,
   StyleSheet,
@@ -35,6 +35,10 @@ const SHAPES: { key: CutShape; label: string }[] = [
   { key: 'arch', label: 'Arche' },
 ];
 
+/** What you see before an image has arrived: a pale pearl, then the image fades in. */
+const PEARL = '#EEF0F5';
+const IMAGE_FADE = { duration: 260, effect: 'cross-dissolve' } as const;
+
 /**
  * The image as it will appear in the brain: cut shape + crop.
  * `gloss` adds the Aero sheen, `outline` a glowing white ring for the selection.
@@ -59,10 +63,12 @@ export function CutPreview({
     borderBottomLeftRadius: r.bl,
   };
   const pic = (
-    <View style={{ width, height, overflow: 'hidden', backgroundColor: '#E4E5EA', ...radii }}>
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: PEARL, ...radii }}>
       <Image
         source={{ uri: item.uri }}
-        resizeMode="cover"
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        transition={IMAGE_FADE}
         style={[
           StyleSheet.absoluteFill,
           {

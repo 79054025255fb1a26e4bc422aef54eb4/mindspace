@@ -17,6 +17,7 @@ import { CameraTarget, clamp, clampOnWall, EYE, newTarget, wallHit } from '../sc
 import { PagerContext, uid, useBrain } from '../store';
 import { accent, colors, label } from '../theme';
 import { Format, Item, roomDims, roomSizes } from '../types';
+import { prepareImport } from '../images';
 
 const BRAIN_PAGE = 2;
 const formatFor = (w: number, h: number): Format =>
@@ -56,10 +57,11 @@ export function BrainScreen() {
   const addImage = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      quality: 0.85,
+      // Full quality here: prepareImport shrinks and re-encodes it once.
+      quality: 1,
     });
     if (res.canceled || !res.assets?.[0]) return;
-    const a = res.assets[0];
+    const a = await prepareImport(res.assets[0].uri, res.assets[0].width, res.assets[0].height);
     const imgW = a.width || 1000;
     const imgH = a.height || 1000;
     // New images go on the wall right in front of where you are looking.

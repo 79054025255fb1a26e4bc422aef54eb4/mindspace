@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 // Design tokens — "clean comme Apple": white, soft shadows, little color.
 export const colors = {
   bg: '#F7F7F5',
+  /** Behind the feed: a pale pearl grey, so each white room stands out as its own post. */
+  feed: '#E9ECF1',
   surface: '#FFFFFF',
   ink: '#111111',
   muted: '#8A8A8E',

@@ -1,11 +1,17 @@
-import React, { useContext, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet, useWindowDimensions, View, ListViewToken } from 'react-native';
 import { BrainPost } from '../components/BrainPost';
 import { BrainViewer } from '../components/BrainViewer';
 import { people } from '../data/mock';
+import { prefetchImages } from '../images';
 import { PagerContext } from '../store';
 import { colors } from '../theme';
 import { Person } from '../types';
+
+/** How many posts below the screen get their images downloaded in advance. */
+const PREFETCH_AHEAD = 2;
+const prefetchPosts = (from: number, count: number) =>
+  prefetchImages(people.slice(from, from + count).flatMap((p) => p.brain.items.map((i) => i.uri)));
 
 /**
  * Center screen: a vertical feed of other people's brains, each one shown like a post.
@@ -19,10 +25,14 @@ export function FeedScreen() {
   const { page } = useContext(PagerContext);
   const cardW = Math.min(width, 560) - 32;
 
-  // Only posts on screen are animated (tilt + camera easing).
+  // Only posts on screen are animated (tilt + camera easing). The next ones start downloading
+  // their images now, so they are ready when you scroll to them.
   const onViewable = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     setVisible(new Set(viewableItems.map((v) => (v.item as Person).id)));
+    const last = Math.max(-1, ...viewableItems.map((v) => v.index ?? -1));
+    prefetchPosts(last + 1, PREFETCH_AHEAD);
   }).current;
+  useEffect(() => prefetchPosts(0, 1 + PREFETCH_AHEAD), []);
 
   return (
     <View style={styles.screen}>
@@ -53,6 +63,6 @@ export function FeedScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.feed },
   card: { marginBottom: 36 },
 });

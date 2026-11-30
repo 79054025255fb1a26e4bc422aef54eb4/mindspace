@@ -176,7 +176,7 @@ src/
 ## 7. Interface et performance
 
 - [ ] Animation de la caméra sortie de React (Reanimated ou Skia) → 60 images/s
-- [ ] `expo-image` avec cache, miniatures dans le feed, pleine résolution en plein écran
+- [ ] `expo-image` avec cache, miniatures dans le feed, pleine résolution en plein écran (cache + préchargement faits ; miniatures avec le backend)
 - [ ] Feed : seul le post centré est animé
 - [ ] Squelettes de chargement, états vides soignés, messages d'erreur humains, mode hors-ligne en lecture
 - [ ] Règle de gestes claire et unique : **dans un cerveau, glisser = regarder** ; changer d'écran = onglets ou bords de l'écran
@@ -212,6 +212,9 @@ Durées indicatives à quelques heures par semaine avec Claude.
 
 ### Phase 0 — Consolider le prototype · ~1–2 semaines
 - [ ] Tester sur iPhone : gestes, perspective des affiches, inclinaison, fluidité → liste des bugs
+  - [x] Images lentes à charger → `expo-image` (cache), préchargement, photos réduites à l'import, apparition en fondu
+  - [x] Posts mal délimités dans le feed → fond du feed gris nacré
+  - [ ] Caméra pas assez fluide → sortir la caméra de React (Reanimated + Gesture Handler)
 - [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur

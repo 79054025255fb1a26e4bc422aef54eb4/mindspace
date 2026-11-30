@@ -2,10 +2,11 @@
 import { clampOnWall, wallHit } from '../scene';
 import { Brain, Format, Item, Person } from '../types';
 
+/** Sized for a poster on a wall (same ratios as before, ~45 % fewer pixels to download). */
 const SIZES: Record<Format, [number, number]> = {
-  portrait: [800, 1060],
-  square: [900, 900],
-  landscape: [1200, 680],
+  portrait: [600, 795],
+  square: [680, 680],
+  landscape: [900, 510],
 };
 
 let n = 0;

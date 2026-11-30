@@ -29,6 +29,7 @@ import { PagerContext } from '../store';
 import { Brain, formatRatio, Item } from '../types';
 import { tap } from './Glass';
 import { CutPreview } from './ImageEditor';
+import { prefetchImages } from '../images';
 import { RoomBackdrop } from './RoomBackdrop';
 
 /**
@@ -191,25 +192,35 @@ export function BrainView({
 
   type Drawable = { item: Item; depth: number; quad: { x: number; y: number }[]; matrix: number[] };
 
-  const drawables = useMemo(() => {
+  // Images out of view are kept mounted but hidden: turning around never reloads them.
+  const { drawables, hidden } = useMemo(() => {
     const out: Drawable[] = [];
+    const off: Item[] = [];
     for (const raw of brain.items) {
       const it = dragged && raw.id === dragged.id ? dragged : raw;
       const born = seen.current!.get(it.id) ?? -10;
       const grow = clamp((t - born) / 0.55, 0, 1);
       const s = grow >= 1 ? 1 : Math.max(0.01, easeOutBack(grow));
       const pts = itemCorners(brain, it, s).map((c) => project(v, cam, c[0], c[1], c[2]));
-      if (pts.some((p) => !p)) continue; // behind you (or too close): skip
-      const quad = pts.map((p) => ({ x: p!.x, y: p!.y }));
-      const xs = quad.map((q) => q.x);
-      if (Math.max(...xs) < -20 || Math.min(...xs) > v.w + 20) continue;
-      const matrix = quadMatrix(quad, BASE_W, BASE_W / formatRatio[it.format]);
-      if (!matrix) continue;
+      const quad = pts.every((p) => p) ? pts.map((p) => ({ x: p!.x, y: p!.y })) : null;
+      const xs = quad?.map((q) => q.x) ?? [];
+      const onScreen = quad && !(Math.max(...xs) < -20 || Math.min(...xs) > v.w + 20);
+      const matrix = onScreen ? quadMatrix(quad, BASE_W, BASE_W / formatRatio[it.format]) : null;
+      if (!quad || !matrix) {
+        off.push(it); // behind you, too close or off to the side
+        continue;
+      }
       const depth = pts.reduce((a, p) => a + p!.depth, 0) / 4;
       out.push({ item: it, depth, quad, matrix });
     }
-    return out.sort((a, b) => b.depth - a.depth); // far first
+    return { drawables: out.sort((a, b) => b.depth - a.depth), hidden: off }; // far first
   }, [brain, dragged, v, cam, t]);
+
+  // Fetch every image of the room as soon as it opens, not when you turn to face it.
+  const uris = brain.items.map((i) => i.uri).join('\n');
+  useEffect(() => {
+    if (uris) prefetchImages(uris.split('\n'));
+  }, [uris]);
 
   const live2 = useRef({
     brain,
@@ -330,20 +341,18 @@ export function BrainView({
       {...responder.panHandlers}
     >
       <RoomBackdrop v={v} cam={cam} brain={brain} />
-      {drawables.map((d) => (
+      {/* One list (same keys) so an image moving in or out of view is never remounted. */}
+      {[...hidden.map((item) => ({ item, matrix: null })), ...drawables].map(({ item, matrix }) => (
         <View
-          key={d.item.id}
+          key={item.id}
           pointerEvents="none"
           style={[
             styles.poster,
-            {
-              width: BASE_W,
-              height: BASE_W / formatRatio[d.item.format],
-              transform: [warp(d.matrix)],
-            },
+            { width: BASE_W, height: BASE_W / formatRatio[item.format] },
+            matrix ? { transform: [warp(matrix)] } : styles.hidden,
           ]}
         >
-          <Poster item={d.item} selected={d.item.id === selectedId} />
+          <Poster item={item} selected={!!matrix && item.id === selectedId} />
         </View>
       ))}
     </View>
@@ -352,4 +361,5 @@ export function BrainView({
 
 const styles = StyleSheet.create({
   poster: { position: 'absolute', left: 0, top: 0, transformOrigin: [0, 0, 0] },
+  hidden: { opacity: 0 },
 });
