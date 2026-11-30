@@ -218,7 +218,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
 - [ ] Tester sur iPhone : gestes, perspective des affiches, inclinaison, fluidité → liste des bugs
   - [x] Images lentes à charger → `expo-image` (cache), préchargement, photos réduites à l'import, apparition en fondu
   - [x] Posts mal délimités dans le feed → fond du feed gris nacré
-  - [ ] Caméra pas assez fluide → sortir la caméra de React (Reanimated + Gesture Handler)
+  - [x] Caméra pas assez fluide → sortir la caméra de React (Reanimated + Gesture Handler)
   - [x] Slider de taille qui faisait défiler toute l'app → bloque le swipe pendant qu'on le glisse
   - [x] Monde : carte plein écran façon Snap Map (bulles, noms au zoom, zoom jusqu'à la ville)
   - [x] Accueil : posts façon Insta (j'aime, commentaires, partage, enregistrer, description)
@@ -227,7 +227,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Tourner dans un post faisait changer d'onglet → swipe bloqué sauf au bord de l'écran
   - [x] Arêtes des murs plus marquées
   - [x] Recherche « ne répond pas » → pages de 20 (limite Openverse sans compte) + secours Wikimedia Commons
-  - [ ] Gomme : zoom à deux doigts pour les détails
+  - [x] Gomme : zoom à deux doigts pour les détails (×6 max, bouton « Vue entière »)
   - [x] Rotation de l'image posée (deux doigts dessus ou curseur), en plus de la rotation du recadrage
   - [x] Salles réduites (la grande = l'ancienne moyenne), anciens cerveaux mis à l'échelle
   - [x] Monde saccadé → animé seulement sur sa page (il tournait en fond 60 fois/s), une seule boucle, côtes simplifiées selon le zoom, élan
@@ -240,13 +240,13 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Images superposées dans le désordre → dessinées dans l'ordre où elles ont été collées
   - [x] Image sélectionnée qui bougeait au moindre glisser → elle ne bouge que si le doigt part dessus, suit exactement le doigt, et la caméra tourne près des bords
   - [x] Recherche : faux « bug » pendant le chargement (grille qui respire), pages chargées en chaîne puis effacées par une erreur, tiroir qui rouvrait sur le mauvais contenu
-  - [ ] Recherche « comme Google » : clé Pexels à créer (gratuite) → `.env.local` ; à passer dans une fonction serveur avec le backend
-  - [ ] Caméra sur Reanimated (calcul de la vue hors de React) si la fluidité n'est pas encore au niveau
+  - [ ] Recherche « comme Google » : Pexels ne délivre plus de clés → Pixabay branché (clé gratuite immédiate, recherche en français) : reste à créer la clé → `.env.local` ; à passer dans une fonction serveur avec le backend
+  - [x] Caméra sur Reanimated (calcul de la vue hors de React) : fait par la session « optimisation fluide », fusionné
 - [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur
 - [ ] Passage à Expo Router
-- [ ] Décisions ouvertes (section 11)
+- [x] Décisions ouvertes (section 11)
 - **Fini quand** : le prototype tourne sans bug connu sur ton iPhone et la CI est verte.
 
 ### Phase 1 — Fondations en ligne · ~3–4 semaines

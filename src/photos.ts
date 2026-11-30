@@ -105,18 +105,18 @@ const PAGE_SIZE = 20;
 const cache = new Map<string, { results: SearchResult[]; more: boolean }>();
 
 /**
- * Pexels when a key is set (beautiful photos, searches in French: the "Google Images" feel);
+ * Pixabay when a key is set (good photos, searches in French: the "Google Images" feel);
  * otherwise Openverse (photographs only), and Wikimedia Commons when Openverse refuses
  * (anonymous limit, error, offline…). Each result keeps its author and license.
  *
- * ⚠️ Prototype only: EXPO_PUBLIC_ variables are bundled into the app, so the Pexels key is
+ * ⚠️ Prototype only: EXPO_PUBLIC_ variables are bundled into the app, so the Pixabay key is
  * readable by anyone who unpacks it. With the backend it moves to a server function.
  */
-const PEXELS_KEY = process.env.EXPO_PUBLIC_PEXELS_API_KEY;
+const PIXABAY_KEY = process.env.EXPO_PUBLIC_PIXABAY_API_KEY;
 
 /** Shown under the search suggestions (licenses require naming the source). */
-export const SEARCH_SOURCES = PEXELS_KEY
-  ? 'Photos gratuites · Pexels'
+export const SEARCH_SOURCES = PIXABAY_KEY
+  ? 'Photos gratuites · Pixabay'
   : 'Images sous licence libre · Openverse · Wikimedia Commons';
 
 export async function searchImages(query: string, page = 1, signal?: AbortSignal) {
@@ -125,7 +125,7 @@ export async function searchImages(query: string, page = 1, signal?: AbortSignal
   if (hit) return hit;
   let out: { results: SearchResult[]; more: boolean } | null = null;
   const attempts = [
-    PEXELS_KEY ? () => searchPexels(query, page, signal) : null,
+    PIXABAY_KEY ? () => searchPixabay(query, page, signal) : null,
     () => searchOpenverse(query, page, signal),
     () => searchCommons(query, page, signal),
   ].filter(Boolean) as (() => Promise<{ results: SearchResult[]; more: boolean }>)[];
@@ -152,35 +152,45 @@ export async function searchImages(query: string, page = 1, signal?: AbortSignal
 /** Which source answered page 1 of a query. */
 const servedBy = new Map<string, number>();
 
-type PexelsPhoto = {
+type PixabayHit = {
   id: number;
-  width: number;
-  height: number;
-  photographer: string;
-  src: { original: string; medium: string; large: string };
+  imageWidth: number;
+  imageHeight: number;
+  webformatURL: string;
+  largeImageURL: string;
+  user: string;
 };
 
-async function searchPexels(query: string, page: number, signal?: AbortSignal) {
-  const params = `query=${encodeURIComponent(query)}&page=${page}&per_page=30&locale=fr-FR`;
-  const res = await fetch(`https://api.pexels.com/v1/search?${params}`, {
-    signal,
-    headers: { Authorization: PEXELS_KEY! },
-  });
+/**
+ * Pixabay: free photos, searched in French. Its image links only last 24 h, which is fine:
+ * the chosen image is downloaded and kept on the phone (pickSearchResult).
+ */
+async function searchPixabay(query: string, page: number, signal?: AbortSignal) {
+  const params = [
+    `key=${encodeURIComponent(PIXABAY_KEY!)}`,
+    `q=${encodeURIComponent(query)}`,
+    'lang=fr',
+    'image_type=photo',
+    'safesearch=true',
+    'per_page=30',
+    `page=${page}`,
+  ].join('&');
+  const res = await fetch(`https://pixabay.com/api/?${params}`, { signal });
   if (!res.ok) throw new Error(res.status === 429 ? 'limit' : `http ${res.status}`);
-  const json = (await res.json()) as { photos?: PexelsPhoto[]; next_page?: string };
-  const results = (json.photos ?? []).map<SearchResult>((ph) => {
-    // Pexels resizes on the fly: ask for the width we need on a wall, not the 6000 px original.
-    const w = Math.min(ph.width, WALL_WIDTH);
+  const json = (await res.json()) as { hits?: PixabayHit[]; totalHits?: number };
+  const results = (json.hits ?? []).map<SearchResult>((h) => {
+    // largeImageURL is at most 1280 px wide: plenty on a wall, light to download.
+    const k = Math.min(1, 1280 / Math.max(h.imageWidth, h.imageHeight));
     return {
-      id: `px-${ph.id}`,
-      url: `${ph.src.original}?auto=compress&cs=tinysrgb&w=${w}`,
-      thumb: ph.src.medium,
-      width: w,
-      height: Math.round((ph.height * w) / ph.width),
-      credit: `Photo : ${ph.photographer} · Pexels`,
+      id: `pb-${h.id}`,
+      url: h.largeImageURL,
+      thumb: h.webformatURL,
+      width: Math.round(h.imageWidth * k),
+      height: Math.round(h.imageHeight * k),
+      credit: `Photo : ${h.user} · Pixabay`,
     };
   });
-  return { results, more: !!json.next_page };
+  return { results, more: page * 30 < (json.totalHits ?? 0) };
 }
 
 async function searchOpenverse(query: string, page: number, signal?: AbortSignal) {

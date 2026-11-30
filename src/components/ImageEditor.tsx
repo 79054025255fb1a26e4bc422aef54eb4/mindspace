@@ -96,6 +96,9 @@ export function ImageEditor({
                 onUpdate={(s) =>
                   setDraft((d) => (d ? { ...d, erase: [...(d.erase ?? []).slice(0, -1), s] } : d))
                 }
+                onAbort={() =>
+                  setDraft((d) => (d ? { ...d, erase: (d.erase ?? []).slice(0, -1) } : d))
+                }
               />
             ))}
         </View>
@@ -104,8 +107,8 @@ export function ImageEditor({
           {tool === 'crop'
             ? 'Tire les encoches pour recadrer · glisse le cadre pour le déplacer'
             : brushMode === 'erase'
-              ? 'Passe le doigt pour effacer'
-              : 'Passe le doigt pour faire revenir l’image'}
+              ? 'Passe le doigt pour effacer · pince pour zoomer'
+              : 'Passe le doigt pour faire revenir l’image · pince pour zoomer'}
         </Text>
         {!!draft.credit && <Text style={[label, styles.credit]}>{draft.credit}</Text>}
 
@@ -443,11 +446,16 @@ const seg = (p: readonly number[], q: readonly number[]) => ({
 
 // ——— Eraser ———
 
+/** How far the eraser view can zoom in (two fingers). */
+const ZOOM_MAX = 6;
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
 /**
- * The cropped picture as big as possible on a checkerboard (so holes show). The finger paints
+ * The cropped picture as big as possible on a checkerboard (so holes show). One finger paints
  * strokes anywhere on the stage, even starting outside the picture (handy to round off a
- * corner in one sweep). Strokes are stored in source-image pixels, so they stay put when you
- * re-crop or turn the frame.
+ * corner in one sweep). Two fingers zoom and move the view for the details (the stroke the
+ * first finger had started is dropped). Strokes are stored in source-image pixels, so they stay
+ * put when you re-crop or turn the frame.
  */
 function EraseStage({
   item,
@@ -456,84 +464,172 @@ function EraseStage({
   mode,
   onBegin,
   onUpdate,
+  onAbort,
 }: {
   item: Item;
   stage: Size;
-  /** Brush diameter in screen points. */
+  /** Brush diameter in screen points (the same on screen whatever the zoom). */
   brush: number;
   mode: Stroke['mode'];
   onBegin: (s: Stroke) => void;
   onUpdate: (s: Stroke) => void;
+  /** Drops the stroke just begun (a second finger came: it was a zoom, not a stroke). */
+  onAbort: () => void;
 }) {
+  const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const r = itemRatio(item);
-  const dw = Math.min(stage.w - 48, (stage.h - 48) * r);
-  const dh = dw / r;
-  // The picture is centered on the stage; the whole stage takes touches.
-  const ox = (stage.w - dw) / 2;
-  const oy = (stage.h - dh) / 2;
+  const fw = Math.min(stage.w - 48, (stage.h - 48) * r);
+  const fh = fw / r;
+  /** The view: zoom and where the picture's top-left corner is on the stage. */
+  const [view, setView] = useState({ z: 1, x: (stage.w - fw) / 2, y: (stage.h - fh) / 2 });
+  const dw = fw * view.z;
+  const dh = fh * view.z;
   const frame = frameOf(item);
-  /** Screen points per source-image pixel. */
+  /** Screen points per source-image pixel, at the current zoom. */
   const scale = dw / frame.w;
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const checkId = `chk${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
-  const live = useRef({ frame, scale, ox, oy, dw, dh, brush, mode, onBegin, onUpdate });
-  live.current = { frame, scale, ox, oy, dw, dh, brush, mode, onBegin, onUpdate };
-  const cur = useRef<{ stroke: Stroke; x0: number; y0: number; lx: number; ly: number } | null>(
-    null
-  );
+  const fit = () => setView({ z: 1, x: (stage.w - fw) / 2, y: (stage.h - fh) / 2 });
+
+  const live = useRef({
+    frame,
+    scale,
+    view,
+    fw,
+    fh,
+    stage,
+    brush,
+    mode,
+    onBegin,
+    onUpdate,
+    onAbort,
+  });
+  live.current = { frame, scale, view, fw, fh, stage, brush, mode, onBegin, onUpdate, onAbort };
+  const cur = useRef<{ stroke: Stroke; lx: number; ly: number } | null>(null);
+  /** Page position of the stage's top-left corner (to read every finger in stage points). */
+  const origin = useRef({ x: 0, y: 0 });
+  const pinch = useRef<{ d: number; z: number; px: number; py: number } | null>(null);
+  /** Once two fingers touched, no painting until all fingers are up. */
+  const zooming = useRef(false);
 
   const responder = useMemo(() => {
-    /** Stage point → source-image pixels (through the crop frame, rotation included). */
+    /** Stage point → source-image pixels (through the zoom, the crop frame, its rotation). */
     const toImg = (x: number, y: number) => {
       const l = live.current;
+      const w = l.fw * l.view.z;
+      const h = l.fh * l.view.z;
       return toImage(
         l.frame,
-        (x - l.ox - l.dw / 2) / l.scale,
-        (y - l.oy - l.dh / 2) / l.scale
+        (x - l.view.x - w / 2) / l.scale,
+        (y - l.view.y - h / 2) / l.scale
       ) as number[];
+    };
+    type T = { pageX: number; pageY: number };
+    const pts = (touches: readonly T[]) =>
+      touches.map((t) => ({ x: t.pageX - origin.current.x, y: t.pageY - origin.current.y }));
+    const startPinch = (p: { x: number; y: number }[]) => {
+      const l = live.current;
+      const mx = (p[0].x + p[1].x) / 2;
+      const my = (p[0].y + p[1].y) / 2;
+      pinch.current = {
+        d: Math.max(1, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)),
+        z: l.view.z,
+        // The picture point under the fingers, in unzoomed picture points.
+        px: (mx - l.view.x) / l.view.z,
+        py: (my - l.view.y) / l.view.z,
+      };
     };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
+        const n = e.nativeEvent;
+        origin.current = { x: n.pageX - n.locationX, y: n.pageY - n.locationY };
+        zooming.current = false;
+        pinch.current = null;
+        if (n.touches.length > 1) {
+          zooming.current = true;
+          startPinch(pts(n.touches));
+          return;
+        }
         const l = live.current;
-        const x = e.nativeEvent.locationX;
-        const y = e.nativeEvent.locationY;
+        const x = n.locationX;
+        const y = n.locationY;
         const stroke: Stroke = { mode: l.mode, size: l.brush / l.scale, points: toImg(x, y) };
-        cur.current = { stroke, x0: x, y0: y, lx: x, ly: y };
+        cur.current = { stroke, lx: x, ly: y };
         setCursor({ x, y });
         l.onBegin(stroke);
       },
-      onPanResponderMove: (_, g) => {
+      onPanResponderMove: (e) => {
+        const touches = e.nativeEvent.touches;
+        if (touches.length > 1 || zooming.current) {
+          // Two fingers: zoom around the point between them, and follow them.
+          if (!zooming.current) {
+            zooming.current = true;
+            if (cur.current) live.current.onAbort();
+            cur.current = null;
+            setCursor(null);
+          }
+          if (touches.length < 2) {
+            pinch.current = null; // one finger left: wait until it is lifted
+            return;
+          }
+          const p = pts(touches);
+          if (!pinch.current) startPinch(p);
+          const pc = pinch.current!;
+          const l = live.current;
+          const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+          const z = clamp((pc.z * d) / pc.d, 1, ZOOM_MAX);
+          const mx = (p[0].x + p[1].x) / 2;
+          const my = (p[0].y + p[1].y) / 2;
+          // Keep the picture point that was under the fingers under them, but never lose the
+          // picture: at least a third of the view still shows it.
+          const w = l.fw * z;
+          const h = l.fh * z;
+          const keepX = l.stage.w / 3;
+          const keepY = l.stage.h / 3;
+          setView({
+            z,
+            x: clamp(mx - pc.px * z, keepX - w, l.stage.w - keepX),
+            y: clamp(my - pc.py * z, keepY - h, l.stage.h - keepY),
+          });
+          return;
+        }
         const c = cur.current;
         if (!c) return;
-        const x = c.x0 + g.dx;
-        const y = c.y0 + g.dy;
-        setCursor({ x, y });
-        if (Math.hypot(x - c.lx, y - c.ly) < 2) return;
-        c.lx = x;
-        c.ly = y;
-        c.stroke = { ...c.stroke, points: [...c.stroke.points, ...toImg(x, y)] };
+        const t = pts(touches)[0] ?? { x: c.lx, y: c.ly };
+        setCursor(t);
+        if (Math.hypot(t.x - c.lx, t.y - c.ly) < 2) return;
+        c.lx = t.x;
+        c.ly = t.y;
+        c.stroke = { ...c.stroke, points: [...c.stroke.points, ...toImg(t.x, t.y)] };
         live.current.onUpdate(c.stroke);
       },
       onPanResponderRelease: () => {
         cur.current = null;
+        pinch.current = null;
+        zooming.current = false;
         setCursor(null);
       },
       onPanResponderTerminate: () => {
         cur.current = null;
+        pinch.current = null;
+        zooming.current = false;
         setCursor(null);
       },
     });
   }, []);
 
   return (
-    <View style={{ width: stage.w, height: stage.h }} {...responder.panHandlers}>
+    <View
+      style={{ width: stage.w, height: stage.h, overflow: 'hidden' }}
+      {...responder.panHandlers}
+    >
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <View style={{ position: 'absolute', left: ox, top: oy, width: dw, height: dh }}>
+        <View style={{ position: 'absolute', left: view.x, top: view.y, width: dw, height: dh }}>
           <Svg width={dw} height={dh} style={StyleSheet.absoluteFill}>
             <Defs>
               <Pattern id={checkId} width={16} height={16} patternUnits="userSpaceOnUse">
@@ -562,6 +658,19 @@ function EraseStage({
           />
         )}
       </View>
+      {view.z > 1.01 && (
+        <Pressable
+          onPress={() => {
+            tap('select');
+            fit();
+          }}
+          accessibilityLabel="Voir toute l’image"
+          style={styles.zoomChip}
+        >
+          <Ionicons name="contract-outline" size={14} color={colors.ink} />
+          <Text style={styles.zoomText}>{`×${view.z.toFixed(1)} · Vue entière`}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -613,6 +722,21 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
     },
     angleText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+    zoomChip: {
+      position: 'absolute',
+      top: 8,
+      alignSelf: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: c.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+    },
+    zoomText: { fontSize: 12, fontWeight: '600', color: c.ink },
     eraseEdge: { borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
     cursor: {
       position: 'absolute',
