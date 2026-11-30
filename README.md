@@ -64,10 +64,4 @@ src/theme.ts               couleurs, typo, ombres
 
 ## Prochaines étapes
 
-1. Comptes + sauvegarde en ligne (Supabase)
-2. Vrai feed des cerveaux publics
-3. Switch en haut du feed : « cerveaux » / « images » / « images découpées »
-4. Lien de partage public d'un cerveau
-5. Choix de son point sur la carte (jamais la position exacte)
-6. Signalement / blocage (obligatoire pour l'App Store)
-7. Abonnement vidéos (RevenueCat)
+Tout le plan (phases, sécurité, architecture, éditeur, social, recherche, monétisation) est dans [`ROADMAP.md`](ROADMAP.md).

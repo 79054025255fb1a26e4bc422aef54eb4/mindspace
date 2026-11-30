@@ -1,0 +1,270 @@
+# Mindspace — plan global
+
+> Source de vérité de l'avancement. La vision et les règles sont dans `CLAUDE.md`.
+> On coche au fur et à mesure. Chaque session de travail commence par : « lis ROADMAP.md, on attaque la tâche X ».
+
+---
+
+## 0. Le cap
+
+**Une phrase :** un endroit où tu as envie d'inviter quelqu'un pour lui montrer comment tu penses — « viens dans ma tête ».
+
+**Principes qui tranchent les débats**
+
+1. **Plancher bas, plafond haut.** Un débutant publie un beau cerveau en 3 minutes sans réfléchir. Un passionné peut passer 3 heures à le peaufiner. Les deux sont fiers de le poster.
+2. **Clean et logique avant tout.** Rétro-futuriste dans l'ambiance, Apple dans l'exécution. Chaque écran a une action évidente.
+3. **Ludique, pas compliqué.** Le plaisir vient du geste (coller, glisser, tourner), pas des menus.
+4. **Vie privée par défaut.** Jamais de vraie position, jamais de métadonnées cachées dans les photos, on choisit ce qui est public.
+5. **Rapide ou rien.** Si ça saccade, ça ne part pas en prod.
+
+**Comment on mesure que ça marche**
+
+| Indicateur | Cible au lancement |
+|---|---|
+| Nouveaux utilisateurs qui publient un cerveau dès la 1re session | ≥ 60 % |
+| Temps pour publier son premier cerveau | < 3 min |
+| Fluidité quand on tourne dans un cerveau (iPhone 12 et +) | 60 images/s |
+| Démarrage de l'app | < 2 s |
+| Utilisateurs revenus à J+7 | ≥ 25 % |
+
+---
+
+## 1. Méthode de travail
+
+- **Une tâche = une branche = une PR.** Petite, testée sur iPhone, puis fusionnée dans `main`.
+- **Définition de « fini »** : marche sur iPhone + `npx tsc --noEmit` OK + testé à la main + case cochée ici.
+- **Chaque fin de phase** : on fait tester à 5 vraies personnes, on note ce qui bloque, on ajuste la phase suivante.
+- **Revue hebdo (30 min)** : on coche, on re-priorise, on ne commence pas plus de 2 chantiers à la fois.
+- **Claude** : une session = une tâche précise de cette liste. On ne demande jamais « fais toute la phase ».
+
+---
+
+## 2. Architecture cible
+
+### App (Expo / React Native)
+
+```
+src/
+  app/                 écrans (Expo Router) : (tabs)/monde, (tabs)/accueil, (tabs)/cerveau,
+                       @[pseudo] (visiter un cerveau), auth/, onboarding/, settings/, editor/
+  features/
+    brain/             moteur 360° (scene.ts), rendu, éditeur, outils
+    feed/              feed, classement
+    world/             globe, choix du point
+    profile/           profil, livre d'or, top cerveaux
+    search/            recherche
+    moderation/        signaler, bloquer
+  lib/                 supabase, upload d'images, analytics, erreurs
+  ui/                  Glass, boutons, sliders, tokens (theme)
+```
+
+- **Expo Router** (recommandé par Expo) : donne les liens profonds `mindspace.app/@pseudo` → ouvre directement un cerveau, dans l'app ou sur le web.
+- **Version web** gardée : quelqu'un qui reçoit un lien sans avoir l'app peut quand même visiter le cerveau. C'est le moteur de croissance n° 1.
+
+### Backend (Supabase)
+
+| Table | Contenu |
+|---|---|
+| `profiles` | pseudo (unique), nom, avatar, ville affichée, point choisi sur la carte (approximatif), statut, privé/public |
+| `brains` | propriétaire, titre, taille de salle, visibilité (public / lien seulement / privé), date de publication, miniature |
+| `brain_items` | cerveau, image, mur, position, hauteur, taille, format, découpe, recadrage, ordre, type (image / texte / sticker) |
+| `assets` | fichiers uploadés : chemin, dimensions, miniature, blurhash, statut de modération |
+| `follows`, `visits`, `guestbook_entries` | social : abonnements, compteur de visites, livre d'or |
+| `reports`, `blocks` | modération : signalements, blocages |
+
+- **Stockage images** : l'app redimensionne (max 2048 px) et ré-encode avant l'upload (ça supprime les données EXIF, dont le GPS). Ensuite, une fonction serveur crée la miniature et le blurhash, et lance la modération automatique.
+- **Environnements** : `dev` (tests), `prod` (vrais utilisateurs). Jamais de test sur la prod.
+
+---
+
+## 3. Sécurité, vie privée, légal
+
+À traiter **dès** la phase où la fonctionnalité arrive, pas à la fin.
+
+**Comptes**
+- [ ] Connexion : Apple (obligatoire sur iOS si on propose Google) + e-mail (lien magique)
+- [ ] Suppression du compte **dans l'app** (exigé par Apple) + export de ses données (RGPD)
+- [ ] Âge minimum (15 ans en France sans accord parental) demandé à l'inscription
+
+**Données**
+- [ ] Row Level Security sur **toutes** les tables : on ne modifie que ses propres données, on ne lit que ce qui est public ou partagé avec soi
+- [ ] Buckets de stockage privés + URLs signées pour les cerveaux non publics
+- [ ] Les clés secrètes ne sont jamais dans l'app (seulement la clé publique Supabase), le reste dans les fonctions serveur
+- [ ] Limitation de débit (uploads, signalements, créations de compte)
+- [ ] `npm audit` + mises à jour de dépendances régulières
+
+**Localisation**
+- [ ] On ne lit **jamais** le GPS : l'utilisateur pose lui-même son point sur la carte
+- [ ] Le serveur arrondit / floute le point (≈ 1 km) avant de l'enregistrer
+- [ ] Option « invisible sur la carte »
+
+**Modération** (obligatoire pour l'App Store dès qu'il y a du contenu public)
+- [ ] Signaler un cerveau, une image, un message du livre d'or
+- [ ] Bloquer quelqu'un (il disparaît du feed, de la carte, ne peut plus écrire)
+- [ ] Modération automatique des images (nudité, violence) avant publication
+- [ ] Petit outil d'admin pour traiter les signalements sous 24 h
+- [ ] Filtre de mots pour le livre d'or
+
+**Légal**
+- [ ] CGU, politique de confidentialité, mentions légales
+- [ ] Procédure de retrait pour les droits d'auteur (les gens vont coller des images qui ne sont pas à eux)
+- [ ] **Vérifier le nom « Mindspace »** (marque déposée, disponibilité sur l'App Store, nom de domaine) avant tout branding
+
+---
+
+## 4. Construire un cerveau : débutants heureux, experts comblés
+
+### Pour tout le monde, dès la 1re minute
+- [ ] **Premier lancement guidé** (« tes 3 premières minutes ») : tu arrives dans ta salle → « colle une photo » → elle se pose joliment → « tourne-toi » → « publie »
+- [ ] **Modèles de départ** : Galerie, Chambre, Musée, Mur de souvenirs, Moodboard
+- [ ] **Bouton « Ranger pour moi »** : répartit les images sur les murs à hauteur des yeux, espacement équilibré
+- [ ] **Import multiple** : choisis 6 photos → cerveau composé automatiquement en 10 s
+- [ ] **Aimantation** : les images s'accrochent à la hauteur des yeux, au centre d'un mur, alignées avec leurs voisines (petite vibration à chaque accroche)
+- [ ] **Annuler / Rétablir**
+- [ ] **Publication qui fait plaisir** : animation, vibration, « ton cerveau est en ligne », lien prêt à partager
+- [ ] **Carte de partage** : image (puis courte vidéo qui tourne à 360°) pour les stories Insta / TikTok
+
+### Pour aller plus loin (sans menus compliqués)
+- [ ] **Pancartes texte** (quelques polices soignées)
+- [ ] **Recherche d'images intégrée** (Unsplash / Pexels, avec attribution) pour coller sans quitter l'app : l'idée de départ du « moteur de recherche dedans »
+- [ ] **Stickers / objets** simples
+- [ ] **Cadres** (passe-partout, bordure fine, sans cadre)
+- [ ] **Musique de profil** qui se lance quand on entre (l'esprit MySpace)
+
+### Pour les plus appliqués (« Mode précis »)
+- [ ] Valeurs au centimètre, grille, aligner / répartir, dupliquer, verrouiller, ordre des calques
+- [ ] Découpe libre au lasso + **détourage automatique** (retirer le fond d'une photo)
+- [ ] **Plusieurs salles reliées par des portes** : le cerveau « découpé en zones » de l'idée d'origine
+- [ ] Images au sol et au plafond
+- [ ] Ambiances lumineuses (toujours blanc, mais lumière du matin / galerie / néon doux)
+- [ ] Liens sur une image (vers une musique, un site)
+- [ ] Vidéos sur les murs (Premium)
+
+### Rejouer souvent
+- [ ] **Thème de la semaine** (« ta chambre à 15 ans », « ton été ») : une raison de revenir créer
+- [ ] Badges discrets (premier cerveau, 100 visites, 10 salles…), jamais de pression
+
+---
+
+## 5. Social (le côté MySpace)
+
+- [ ] Profil = ton cerveau (on visite, on ne lit pas une fiche)
+- [ ] Statut / humeur du moment
+- [ ] **Top cerveaux** : tes cerveaux préférés affichés sur ton profil (le « Top 8 » de MySpace)
+- [ ] **Livre d'or** : les visiteurs laissent un mot, modéré, que tu peux masquer
+- [ ] Suivre quelqu'un, compteur de visites, notifications (« quelqu'un est venu dans ta tête »)
+- [ ] Feed : d'abord les gens que tu suis + découverte, puis classement (visites, temps passé, nouveauté)
+- [ ] Plus tard : bouton en haut du feed pour passer de « cerveaux » à « images » / « images découpées »
+
+---
+
+## 6. Recherche
+
+- **v1 (simple, Postgres)** : par pseudo (recherche approximative), par ville, par thème (tags que l'utilisateur choisit à la publication).
+- **v2 (visuelle)** : « des cerveaux qui ressemblent au mien » grâce à des empreintes d'images (CLIP + pgvector).
+- **Recherche d'images à coller** : voir section 4.
+
+---
+
+## 7. Interface et performance
+
+- [ ] Animation de la caméra sortie de React (Reanimated ou Skia) → 60 images/s
+- [ ] `expo-image` avec cache, miniatures dans le feed, pleine résolution en plein écran
+- [ ] Feed : seul le post centré est animé
+- [ ] Squelettes de chargement, états vides soignés, messages d'erreur humains, mode hors-ligne en lecture
+- [ ] Règle de gestes claire et unique : **dans un cerveau, glisser = regarder** ; changer d'écran = onglets ou bords de l'écran
+- [ ] **Accessibilité** : VoiceOver (descriptions des images), textes agrandissables, option « réduire les animations » (coupe l'inclinaison et l'arrivée animée)
+- [ ] Mesures sur vrai iPhone avant / après chaque optimisation
+
+---
+
+## 8. Qualité et outillage
+
+- [ ] Branche `main` par défaut (aujourd'hui c'est `prototype-v1`)
+- [ ] ESLint + Prettier
+- [ ] Tests unitaires du moteur (projection, murs, homographie) : c'est là que les bugs seraient invisibles
+- [ ] Tests de parcours (Maestro) : créer un compte, coller une image, publier
+- [ ] GitHub Actions : typecheck + lint + tests + build web à chaque PR
+- [ ] EAS Build → TestFlight pour tester sans câble ni Expo Go
+- [ ] Sentry (suivi des crashs), PostHog (statistiques anonymes, sans pub ni pistage)
+
+---
+
+## 9. Monétisation
+
+- **Gratuit, et généreux** : un cerveau complet, publication, partage, social. On ne fait jamais payer le fait de poster.
+- **Premium (~3,99–5,99 €/mois, à tester)** : vidéos, plusieurs salles, stockage étendu, mode précis avancé, musique de profil.
+- Achats intégrés Apple / Google via **RevenueCat**.
+- On n'active le paiement qu'après la bêta, quand on sait ce que les gens adorent.
+
+---
+
+## 10. Les phases
+
+Durées indicatives à quelques heures par semaine avec Claude.
+
+### Phase 0 — Consolider le prototype · ~1–2 semaines
+- [ ] Tester sur iPhone : gestes, perspective des affiches, inclinaison, fluidité → liste des bugs
+- [ ] `main` comme branche par défaut, ESLint/Prettier, CI de base
+- [ ] Tests unitaires du moteur
+- [ ] Passage à Expo Router
+- [ ] Décisions ouvertes (section 11)
+- **Fini quand** : le prototype tourne sans bug connu sur ton iPhone et la CI est verte.
+
+### Phase 1 — Fondations en ligne · ~3–4 semaines
+- [ ] Supabase dev + prod, schéma, RLS
+- [ ] Connexion Apple + e-mail, profil (pseudo, avatar, ville)
+- [ ] Upload d'images (redimension, suppression EXIF, miniatures)
+- [ ] Mon cerveau sauvegardé en ligne, retrouvé sur un autre téléphone
+- [ ] Lien `@pseudo` qui ouvre le cerveau (app + web)
+- [ ] Suppression de compte
+- **Fini quand** : je réinstalle l'app, je me reconnecte, mon cerveau est là, et un ami l'ouvre via un lien.
+
+### Phase 2 — Éditeur « débutant heureux » · ~3–4 semaines
+- [ ] Premier lancement guidé, modèles, « Ranger pour moi », import multiple
+- [ ] Aimantation + vibrations, annuler / rétablir
+- [ ] Pancartes texte
+- [ ] Publication + carte de partage (image)
+- **Fini quand** : 5 personnes qui ne connaissent pas l'app publient un cerveau en moins de 3 minutes et ont envie de le montrer.
+
+### Phase 3 — Social + modération · ~4 semaines
+- [ ] Vrai feed (abonnements + découverte), visites, suivre, notifications
+- [ ] Profil, statut, top cerveaux, livre d'or
+- [ ] Recherche v1
+- [ ] **Modération complète** (signaler, bloquer, modération auto, outil admin) — livrée en même temps, pas après
+- **Fini quand** : 30 bêta-testeurs s'abonnent entre eux et aucun contenu signalé ne reste en ligne plus de 24 h.
+
+### Phase 4 — Le monde · ~2 semaines
+- [ ] Choisir son point (approximatif, floute côté serveur, option invisible)
+- [ ] Vrais cerveaux sur le globe, regroupés quand ils sont nombreux
+- **Fini quand** : je trouve des cerveaux près de chez moi sans que personne ne puisse deviner son adresse.
+
+### Phase 5 — Outils avancés · ~4–6 semaines
+- [ ] Mode précis, découpe au lasso, détourage
+- [ ] Plusieurs salles + portes, stickers, cadres, recherche d'images intégrée, musique
+- **Fini quand** : les testeurs les plus créatifs font des cerveaux qu'on n'avait pas imaginés.
+
+### Phase 6 — Polish et bêta fermée · ~3 semaines
+- [ ] Performance (60 images/s), accessibilité, états vides et erreurs
+- [ ] TestFlight avec 50–100 personnes, retours, corrections
+- [ ] Thème de la semaine, badges
+- **Fini quand** : les indicateurs de la section 0 sont atteints en bêta.
+
+### Phase 7 — Lancement · ~2 semaines
+- [ ] Fiche App Store (captures, vidéo, textes), page web, CGU / confidentialité en ligne
+- [ ] Premium (RevenueCat) activé
+- [ ] Vidéo de partage 360° pour les réseaux
+- **Fini quand** : l'app est sur l'App Store et les premiers cerveaux partagés font venir de nouveaux utilisateurs.
+
+**Total estimé : ~5 à 7 mois** avant le lancement public.
+
+---
+
+## 11. Décisions à prendre (par toi)
+
+- [ ] **Un seul cerveau par personne**, ou plusieurs (un par thème) ?
+- [ ] Cerveaux **publics par défaut**, ou privés jusqu'à publication ?
+- [ ] **Livre d'or** ouvert à tous, aux abonnés seulement, ou désactivable ?
+- [ ] **Âge minimum** : 13, 15 ou 18 ans ?
+- [ ] **Nom** : on garde « Mindspace » après vérification, ou on cherche autre chose ?
+- [ ] **Android** au lancement, ou iPhone d'abord ?

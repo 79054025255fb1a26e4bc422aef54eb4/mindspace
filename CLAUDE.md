@@ -2,6 +2,8 @@
 
 Lis aussi `AGENTS.md` (règles Expo : utiliser `npx expo install`, vérifier la doc de la version du SDK).
 
+**Plan global et avancement : `ROADMAP.md`.** Chaque session travaille sur une tâche précise de ce plan et coche la case une fois finie.
+
 ## Vision
 App mobile d'inspiration visuelle. Slogan : **« viens dans ma tête »**. On construit un endroit où on a envie d'inviter quelqu'un pour lui montrer comment on pense.
 
@@ -39,9 +41,3 @@ Monétisation prévue : freemium, abonnement pour les vidéos.
 - Écrans dans `src/screens/`, composants dans `src/components/`, données factices dans `src/data/mock.ts`.
 - Avant de dire qu'une tâche est finie : `npx tsc --noEmit` et `npx expo export -p web` doivent passer.
 - Avancer par petites étapes, une fonctionnalité à la fois.
-
-## À faire plus tard : super optimisation
-- Sortir l'animation de la caméra du rendu React : Reanimated (worklets, valeurs partagées) ou Skia, pour ne plus re-rendre l'arbre à chaque frame.
-- Images : `expo-image` avec cache, miniatures basse résolution dans le feed, pleine résolution seulement en plein écran.
-- Feed : n'animer que le post centré, figer les autres en image fixe.
-- Mesurer sur un vrai iPhone (FPS, mémoire, batterie) avant/après.
