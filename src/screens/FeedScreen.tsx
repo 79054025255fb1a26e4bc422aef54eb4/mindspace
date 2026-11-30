@@ -1,5 +1,7 @@
 import React, { useContext, useRef, useState } from 'react';
-import { FlatList, StyleSheet, useWindowDimensions, View, ListViewToken } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, ListViewToken } from 'react-native';
+// Gesture Handler's list: when a post's sideways look-around starts, the vertical scroll yields to it.
+import { FlatList } from 'react-native-gesture-handler';
 import { BrainPost } from '../components/BrainPost';
 import { BrainViewer } from '../components/BrainViewer';
 import { people } from '../data/mock';

@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { GestureDetector, GestureHandlerRootView, useNativeGesture } from 'react-native-gesture-handler';
 import { Glass, tap } from './src/components/Glass';
 import { BrainScreen } from './src/screens/BrainScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
@@ -47,13 +48,19 @@ export default function App() {
     setPage((p) => (p === i ? p : i));
   };
 
-  const pagerCtx = useMemo(() => ({ setSwipeEnabled, page }), [page]);
+  // The pager's native scroll, known to Gesture Handler so brain gestures can block it.
+  const pagerConfig = useMemo(() => ({ disableReanimated: true }), []);
+  const pagerGesture = useNativeGesture(pagerConfig);
+
+  const pagerCtx = useMemo(() => ({ setSwipeEnabled, page, pagerGesture }), [page, pagerGesture]);
 
   return (
+    <GestureHandlerRootView style={styles.root}>
     <BrainProvider>
       <PagerContext.Provider value={pagerCtx}>
         <View style={styles.root}>
           <StatusBar style="dark" />
+          <GestureDetector gesture={pagerGesture}>
           <ScrollView
             ref={pager}
             horizontal
@@ -82,6 +89,7 @@ export default function App() {
               <BrainScreen />
             </View>
           </ScrollView>
+          </GestureDetector>
 
           {/* Top switcher, also the way to change page on desktop web. */}
           <View style={styles.tabs} pointerEvents="box-none">
@@ -111,6 +119,7 @@ export default function App() {
         </View>
       </PagerContext.Provider>
     </BrainProvider>
+    </GestureHandlerRootView>
   );
 }
 

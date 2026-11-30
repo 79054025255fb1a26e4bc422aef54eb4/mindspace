@@ -5,7 +5,8 @@ import { BrainView } from '../components/BrainView';
 import { Glass, GlassButton, PrimaryButton, tap } from '../components/Glass';
 import { ImageEditor } from '../components/ImageEditor';
 import { Slider } from '../components/Slider';
-import { CameraTarget, clamp, clampOnWall, EYE, newTarget, wallHit } from '../scene';
+import { recenterCamera, resetCamera, useCamera } from '../camera';
+import { clamp, clampOnWall, EYE, wallHit } from '../scene';
 import { PagerContext, uid, useBrain } from '../store';
 import { accent, colors, label } from '../theme';
 import { Format, Item, roomDims, roomSizes } from '../types';
@@ -22,7 +23,7 @@ export function BrainScreen() {
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [panel, setPanel] = useState<'none' | 'size'>('none');
   const [copied, setCopied] = useState(false);
-  const cam = useRef<CameraTarget>(newTarget());
+  const cam = useCamera();
   const active = page === BRAIN_PAGE;
 
   // Every time you enter your brain you "spawn" in it again, with a short boot message.
@@ -30,7 +31,7 @@ export function BrainScreen() {
   const welcome = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!active) return;
-    cam.current = newTarget();
+    resetCamera(cam);
     setVisit((n) => n + 1);
     welcome.setValue(0);
     Animated.sequence([
@@ -39,7 +40,7 @@ export function BrainScreen() {
       Animated.delay(1500),
       Animated.timing(welcome, { toValue: 0, duration: 350, useNativeDriver: true }),
     ]).start();
-  }, [active, welcome]);
+  }, [active, welcome, cam]);
 
   const selected = brain.items.find((i) => i.id === selectedId) ?? null;
   const empty = brain.items.length === 0;
@@ -51,7 +52,7 @@ export function BrainScreen() {
     const imgW = a.width || 1000;
     const imgH = a.height || 1000;
     // New images go on the wall right in front of where you are looking.
-    const t = cam.current;
+    const t = { yaw: cam.yaw.value, pitch: cam.pitch.value };
     const { wall, u } = wallHit(brain, t.yaw);
     const { w: rw, d: rd } = roomDims[brain.size];
     const toWall = Math.min(rw, rd) / 2;
@@ -96,7 +97,7 @@ export function BrainScreen() {
         mode="edit"
         live={active}
         spawn
-        camRef={cam}
+        camera={cam}
         selectedId={selectedId}
         onSelect={(id) => {
           setSelectedId(id);
@@ -177,12 +178,7 @@ export function BrainScreen() {
               <GlassButton label="Taille" active={panel === 'size'} onPress={() => setPanel(panel === 'size' ? 'none' : 'size')} />
               <GlassButton
                 label="Recentrer"
-                onPress={() => {
-                  cam.current.yaw = Math.round(cam.current.yaw / (2 * Math.PI)) * 2 * Math.PI;
-                  cam.current.pitch = 0.04;
-                  cam.current.dolly = 0;
-                  cam.current.spin = 0;
-                }}
+                onPress={() => recenterCamera(cam)}
               />
             </View>
           </View>
