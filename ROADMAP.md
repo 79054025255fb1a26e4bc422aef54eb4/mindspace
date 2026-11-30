@@ -133,7 +133,7 @@ src/
 
 ### Pour aller plus loin (sans menus compliqués)
 - [ ] **Pancartes texte** (quelques polices soignées)
-- [ ] **Recherche d'images intégrée** (Unsplash / Pexels, avec attribution) pour coller sans quitter l'app : l'idée de départ du « moteur de recherche dedans »
+- [ ] **Recherche d'images intégrée** (Unsplash / Pexels, avec attribution) pour coller sans quitter l'app : l'idée de départ du « moteur de recherche dedans ». *v0 faite avec Openverse (sans clé) ; passer par une fonction serveur pour Unsplash / Pexels avec le backend*
 - [ ] **Stickers / objets** simples
 - [ ] **Cadres** (passe-partout, bordure fine, sans cadre)
 - [ ] **Musique de profil** qui se lance quand on entre (l'esprit MySpace)
@@ -215,6 +215,11 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Images lentes à charger → `expo-image` (cache), préchargement, photos réduites à l'import, apparition en fondu
   - [x] Posts mal délimités dans le feed → fond du feed gris nacré
   - [ ] Caméra pas assez fluide → sortir la caméra de React (Reanimated + Gesture Handler)
+  - [x] Slider de taille qui faisait défiler toute l'app → bloque le swipe pendant qu'on le glisse
+  - [x] Monde : carte plein écran façon Snap Map (bulles, noms au zoom, zoom jusqu'à la ville)
+  - [x] Accueil : posts façon Insta (j'aime, commentaires, partage, enregistrer, description)
+  - [x] Cerveau : accès aux photos au premier lancement, tiroir photos + recherche d'images
+  - [ ] Découpe plus précise : recadrage libre avec poignées + gomme pour effacer ce qu'on veut
 - [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur

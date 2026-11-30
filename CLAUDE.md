@@ -12,13 +12,14 @@ App mobile d'inspiration visuelle. Slogan : **« viens dans ma tête »**. On co
 Vocabulaire : le **cerveau** = une **salle blanche très lumineuse, presque le paradis**, dans laquelle on se tient au centre et qu'on regarde **à 360°**, rendue en **2.5D** (pas de moteur 3D, choix assumé). Les images sont **collées aux murs comme des affiches** : fixes dans l'espace, en vraie perspective.
 
 Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture sur l'écran du milieu :
-- **Gauche — Le monde** : globe qu'on fait tourner, points = cerveaux des gens. Toucher un point zoome et ouvre son cerveau. Les gens choisissent un point qu'ils aiment dans une zone autour d'eux : **jamais de position exacte**, ne jamais stocker la vraie géoloc côté serveur.
-- **Centre — Accueil** : feed vertical (comme Insta) qui montre **uniquement les cerveaux des autres**, chacun comme un post carré avec juste le pseudo et la localisation en haut. Dans le carré on regarde autour de soi à 360° (comme une photo 360° Facebook), au doigt ou en penchant le téléphone. Plus tard : un switch tout en haut pour passer de « cerveaux » à « images » ou « images découpées ».
+- **Gauche — Le monde** : carte plein écran façon Snap Map (globe qu'on fait tourner et qu'on zoome jusqu'à la ville), bulles = cerveaux des gens. Toucher un point zoome et ouvre son cerveau. Les gens choisissent un point qu'ils aiment dans une zone autour d'eux : **jamais de position exacte**, ne jamais stocker la vraie géoloc côté serveur.
+- **Centre — Accueil** : feed vertical (comme Insta) qui montre **uniquement les cerveaux des autres**, chacun comme un post façon Insta : pseudo + localisation en haut, la salle en pleine largeur (4:5), puis j'aime / commenter / partager / enregistrer, la description et un aperçu des commentaires. Dans la salle on regarde autour de soi à 360° (comme une photo 360° Facebook), au doigt ou en penchant le téléphone. Plus tard : un switch tout en haut pour passer de « cerveaux » à « images » ou « images découpées ».
 - **Droite — Mon cerveau** : sa propre salle blanche.
   - Caméra : tour complet à 360°, un peu vers le haut/bas, élan quand on lance, pincer pour avancer (sans traverser les murs), inclinaison du téléphone = petit déplacement (parallaxe).
   - Salle : blanc presque pur, à peine nuancé selon les faces, halo de lumière sur toute la vue, panneau lumineux au plafond, fin liseré nacré en bas des murs.
   - Arrivée animée (« spawn ») : on arrive en regardant le plafond puis on se pose, message « Connexion établie · Bienvenue dans ton cerveau ».
   - Cerveau vide = la salle + une carte d'accueil pour ajouter sa première image.
+  - Ajout d'images : au premier lancement on demande l'accès aux photos (comme Snap) ; « + Image » ouvre un tiroir avec ses photos (récentes d'abord) et, en glissant sur le côté, une recherche d'images (Openverse pour l'instant).
   - Images : collées sur le mur en face de soi, on les fait glisser le long des murs (elles passent les coins) et monter/descendre, curseur taille, recadrage et découpe (droit/arrondi/rond/arche). Toujours gardées entièrement sur leur mur.
   - Taille de la salle : petite / moyenne / grande. **Pas de choix de couleur** (retiré à la demande).
   - Ludique : apparition avec rebond, retours haptiques, boutons qui rebondissent, élan quand on tourne.
