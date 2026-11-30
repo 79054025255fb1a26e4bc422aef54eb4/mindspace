@@ -1,5 +1,5 @@
 // Placeholder content until there is a backend. Images come from picsum.photos.
-import { Brain, Person, Post, Tile, TileFormat } from '../types';
+import { Brain, Person, Tile, TileFormat } from '../types';
 
 const img = (seed: string, w = 800, h = 1000) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
 
@@ -12,17 +12,6 @@ const tile = (seed: string, format: TileFormat = 'square'): Tile => ({
   x: 0,
   y: 0,
 });
-
-export const posts: Post[] = [
-  { id: 'p1', author: 'lea.m', place: 'Lyon', uri: img('mist', 800, 1000), caption: 'le matin avant tout le monde', ratio: 0.8 },
-  { id: 'p2', author: 'noah', place: 'Lisbonne', uri: img('tiles', 800, 800), caption: 'azulejos', ratio: 1 },
-  { id: 'p3', author: 'yuki', place: 'Kyoto', uri: img('temple', 800, 1000), caption: 'silence', ratio: 0.8 },
-  { id: 'p4', author: 'sami', place: 'Marseille', uri: img('sea', 900, 600), caption: 'bleu', ratio: 1.5 },
-  { id: 'p5', author: 'ines', place: 'Paris', uri: img('archi', 800, 1000), caption: 'béton et lumière', ratio: 0.8 },
-  { id: 'p6', author: 'malo', place: 'Oslo', uri: img('snow', 800, 800), caption: 'nord', ratio: 1 },
-  { id: 'p7', author: 'ava', place: 'New York', uri: img('city', 800, 1000), caption: '5h du mat', ratio: 0.8 },
-  { id: 'p8', author: 'tom', place: 'Mexico', uri: img('color', 900, 600), caption: 'couleurs', ratio: 1.5 },
-];
 
 export const defaultBrain: Brain = {
   zones: [

@@ -7,7 +7,7 @@ App mobile d'inspiration visuelle. Slogan : **« viens dans ma tête »**. On ne
 
 Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture sur l'écran du milieu :
 - **Gauche — Le monde** : globe qu'on fait tourner, points = têtes des gens. Toucher un point zoome et ouvre sa tête. Les gens choisissent un point qu'ils aiment dans une zone autour d'eux : **jamais de position exacte**, ne jamais stocker la vraie géoloc côté serveur.
-- **Centre — Accueil** : feed vertical des posts des autres (comme Insta), bouton « Garder » pour ranger un post dans une zone de sa tête.
+- **Centre — Accueil** : feed vertical (comme Insta) qui montre **uniquement la tête des autres** pour l'instant. Pas de bouton « Garder ». Plus tard : un switch tout en haut pour passer de « têtes » à « images » ou « images recadrées ».
 - **Droite — Ma tête** : cadre stylisé découpé en zones (passions, projets…). Chaque zone est une « salle blanche » où on pose des images qu'on recadre librement (format, zoom, position).
 
 Monétisation prévue : freemium, abonnement pour les vidéos.

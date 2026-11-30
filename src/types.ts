@@ -23,16 +23,6 @@ export type Brain = {
   zones: Zone[];
 };
 
-export type Post = {
-  id: string;
-  author: string;
-  place: string;
-  uri: string;
-  caption: string;
-  /** width / height */
-  ratio: number;
-};
-
 /** Someone visible on the world map. lat/lon is a point they chose, never their real location. */
 export type Person = {
   id: string;
