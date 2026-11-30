@@ -51,7 +51,7 @@ src/
     brain/             moteur 360° (scene.ts), rendu, éditeur, outils
     feed/              feed, classement
     world/             globe, choix du point
-    profile/           profil, livre d'or, top cerveaux
+    profile/           profil, commentaires, top cerveaux, brouillons
     search/            recherche
     moderation/        signaler, bloquer
   lib/                 supabase, upload d'images, analytics, erreurs
@@ -66,10 +66,10 @@ src/
 | Table | Contenu |
 |---|---|
 | `profiles` | pseudo (unique), nom, avatar, ville affichée, point choisi sur la carte (approximatif), statut, privé/public |
-| `brains` | propriétaire, titre, taille de salle, visibilité (public / lien seulement / privé), date de publication, miniature |
+| `brains` | propriétaire, titre, taille de salle, statut (**brouillon** / **publié**), date de publication, miniature, réglage des commentaires. **Un seul cerveau publié par personne** (contrainte en base), un nombre limité de brouillons |
 | `brain_items` | cerveau, image, mur, position, hauteur, taille, format, découpe, recadrage, ordre, type (image / texte / sticker) |
 | `assets` | fichiers uploadés : chemin, dimensions, miniature, blurhash, statut de modération |
-| `follows`, `visits`, `guestbook_entries` | social : abonnements, compteur de visites, livre d'or |
+| `follows`, `visits`, `comments` | social : abonnements, compteur de visites, commentaires |
 | `reports`, `blocks` | modération : signalements, blocages |
 
 - **Stockage images** : l'app redimensionne (max 2048 px) et ré-encode avant l'upload (ça supprime les données EXIF, dont le GPS). Ensuite, une fonction serveur crée la miniature et le blurhash, et lance la modération automatique.
@@ -84,7 +84,7 @@ src/
 **Comptes**
 - [ ] Connexion : Apple (obligatoire sur iOS si on propose Google) + e-mail (lien magique)
 - [ ] Suppression du compte **dans l'app** (exigé par Apple) + export de ses données (RGPD)
-- [ ] Âge minimum (15 ans en France sans accord parental) demandé à l'inscription
+- [ ] Âge : ouvert à tous les âges **dans la limite de la loi** → 13 ans minimum (règle des stores et loi américaine), et pour les moins de 15 ans en France : accord parental ou version restreinte (pas de commentaires publics, pas sur la carte)
 
 **Données**
 - [ ] Row Level Security sur **toutes** les tables : on ne modifie que ses propres données, on ne lit que ce qui est public ou partagé avec soi
@@ -99,11 +99,11 @@ src/
 - [ ] Option « invisible sur la carte »
 
 **Modération** (obligatoire pour l'App Store dès qu'il y a du contenu public)
-- [ ] Signaler un cerveau, une image, un message du livre d'or
+- [ ] Signaler un cerveau, une image, un commentaire
 - [ ] Bloquer quelqu'un (il disparaît du feed, de la carte, ne peut plus écrire)
 - [ ] Modération automatique des images (nudité, violence) avant publication
 - [ ] Petit outil d'admin pour traiter les signalements sous 24 h
-- [ ] Filtre de mots pour le livre d'or
+- [ ] Filtre de mots pour les commentaires
 
 **Légal**
 - [ ] CGU, politique de confidentialité, mentions légales
@@ -113,6 +113,13 @@ src/
 ---
 
 ## 4. Construire un cerveau : débutants heureux, experts comblés
+
+### Cycle de vie d'un cerveau (décidé)
+- **Un seul cerveau actif (publié)** par personne : c'est lui qui apparaît sur ton profil, dans le feed et sur la carte.
+- **Brouillons** en nombre limité (ex. 3 en gratuit, plus en Premium) : tu peux préparer un nouveau cerveau de zéro sans toucher à celui en ligne.
+- Pour changer ce que les gens voient : soit tu **modifies ton cerveau publié**, soit tu **publies un brouillon**, qui remplace l'ancien.
+- Tant que tu n'as rien publié, ton profil montre **juste la salle blanche vide**.
+- [ ] Écran « Mes brouillons » : créer, reprendre, supprimer, publier (avec confirmation « il remplace ton cerveau actuel »)
 
 ### Pour tout le monde, dès la 1re minute
 - [ ] **Premier lancement guidé** (« tes 3 premières minutes ») : tu arrives dans ta salle → « colle une photo » → elle se pose joliment → « tourne-toi » → « publie »
@@ -151,7 +158,7 @@ src/
 - [ ] Profil = ton cerveau (on visite, on ne lit pas une fiche)
 - [ ] Statut / humeur du moment
 - [ ] **Top cerveaux** : tes cerveaux préférés affichés sur ton profil (le « Top 8 » de MySpace)
-- [ ] **Livre d'or** : les visiteurs laissent un mot, modéré, que tu peux masquer
+- [ ] **Commentaires** sur un cerveau, modérés, que le propriétaire règle : **public** / **abonnés uniquement** / **désactivés**
 - [ ] Suivre quelqu'un, compteur de visites, notifications (« quelqu'un est venu dans ta tête »)
 - [ ] Feed : d'abord les gens que tu suis + découverte, puis classement (visites, temps passé, nouveauté)
 - [ ] Plus tard : bouton en haut du feed pour passer de « cerveaux » à « images » / « images découpées »
@@ -229,7 +236,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
 
 ### Phase 3 — Social + modération · ~4 semaines
 - [ ] Vrai feed (abonnements + découverte), visites, suivre, notifications
-- [ ] Profil, statut, top cerveaux, livre d'or
+- [ ] Profil, statut, top cerveaux, commentaires (public / abonnés / désactivés)
 - [ ] Recherche v1
 - [ ] **Modération complète** (signaler, bloquer, modération auto, outil admin) — livrée en même temps, pas après
 - **Fini quand** : 30 bêta-testeurs s'abonnent entre eux et aucun contenu signalé ne reste en ligne plus de 24 h.
@@ -260,11 +267,11 @@ Durées indicatives à quelques heures par semaine avec Claude.
 
 ---
 
-## 11. Décisions à prendre (par toi)
+## 11. Décisions prises
 
-- [ ] **Un seul cerveau par personne**, ou plusieurs (un par thème) ?
-- [ ] Cerveaux **publics par défaut**, ou privés jusqu'à publication ?
-- [ ] **Livre d'or** ouvert à tous, aux abonnés seulement, ou désactivable ?
-- [ ] **Âge minimum** : 13, 15 ou 18 ans ?
-- [ ] **Nom** : on garde « Mindspace » après vérification, ou on cherche autre chose ?
-- [ ] **Android** au lancement, ou iPhone d'abord ?
+- [x] **Cerveaux** : un seul cerveau actif publié + des brouillons en nombre limité. On modifie le cerveau publié, ou on publie un brouillon qui le remplace.
+- [x] **Visibilité** : les brouillons sont privés ; tant que rien n'est publié, le profil montre la salle blanche vide.
+- [x] **Commentaires** (on ne dit pas « livre d'or ») : ouverts à tous par défaut, et le propriétaire peut choisir **public**, **abonnés uniquement** ou **désactivés**.
+- [x] **Âge** : pas de limite voulue côté produit → on applique le minimum légal (13 ans, accord parental ou version restreinte avant 15 ans en France).
+- [x] **Nom** : « Mindspace » pour le moment (vérification de la marque à faire avant le lancement).
+- [x] **Plateformes** : iPhone **et** Android au lancement.

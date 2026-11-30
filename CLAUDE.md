@@ -25,6 +25,11 @@ Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture s
 
 UI (`src/components/Glass.tsx`) : panneaux et boutons en **verre** façon Apple (flou, reflet, liseré blanc), actions principales en **pilule noire brillante** (bouton d'appareil des années 2000, fini Apple). Petites étiquettes techniques en **monospace majuscules** (`label` dans `src/theme.ts`). Une seule couleur d'accent (`accent`, bleu électrique doux), utilisée avec parcimonie.
 
+Règles produit décidées (détails dans `ROADMAP.md` §11) :
+- **Un seul cerveau publié** par personne + des **brouillons** en nombre limité ; publier un brouillon remplace le cerveau en ligne. Sans cerveau publié, le profil montre la salle blanche vide.
+- **Commentaires** (jamais « livre d'or ») : public par défaut, réglable en abonnés uniquement ou désactivés.
+- iPhone et Android au lancement. Âge : minimum légal seulement.
+
 Monétisation prévue : freemium, abonnement pour les vidéos.
 
 ## Stack
