@@ -1,28 +1,40 @@
-import * as ImagePicker from 'expo-image-picker';
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Share,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { BrainView } from '../components/BrainView';
 import { Glass, GlassButton, PrimaryButton, tap } from '../components/Glass';
 import { ImageEditor } from '../components/ImageEditor';
 import { Slider } from '../components/Slider';
-import { CameraTarget, clamp, clampOnWall, EYE, newTarget, wallHit } from '../scene';
+import { recenterCamera, resetCamera, useCamera } from '../camera';
+import { clamp, clampOnWall, EYE, wallHit } from '../scene';
+import { PagerShield } from '../components/PagerShield';
 import { PagerContext, uid, useBrain } from '../store';
-import { accent, colors, label } from '../theme';
-import { Format, Item, roomDims, roomSizes } from '../types';
+import { Palette, accent, label } from '../theme';
+import { useStyles } from '../ThemeContext';
+import { FULL_CROP, Item, roomDims, roomSizes } from '../types';
+import { ImageTray } from '../components/ImageTray';
+import { layerInfo } from '../layers';
+import { Picked } from '../photos';
 
 const BRAIN_PAGE = 2;
-const formatFor = (w: number, h: number): Format => (w / h > 1.2 ? 'landscape' : w / h < 0.85 ? 'portrait' : 'square');
-
 /** Right screen: your own brain, a white room you stand in and look around 360°. */
 export function BrainScreen() {
+  const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const { page } = useContext(PagerContext);
-  const { brain, setSize, addItem, updateItem, removeItem } = useBrain();
+  const { brain, setSize, addItem, updateItem, removeItem, moveLayer } = useBrain();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [panel, setPanel] = useState<'none' | 'size'>('none');
   const [copied, setCopied] = useState(false);
-  const cam = useRef<CameraTarget>(newTarget());
+  const cam = useCamera();
   const active = page === BRAIN_PAGE;
 
   // Every time you enter your brain you "spawn" in it again, with a short boot message.
@@ -30,7 +42,7 @@ export function BrainScreen() {
   const welcome = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!active) return;
-    cam.current = newTarget();
+    resetCamera(cam);
     setVisit((n) => n + 1);
     welcome.setValue(0);
     Animated.sequence([
@@ -42,16 +54,18 @@ export function BrainScreen() {
   }, [active, welcome]);
 
   const selected = brain.items.find((i) => i.id === selectedId) ?? null;
+  const layers = selected ? layerInfo(brain.items, selected.id) : { above: 0, below: 0 };
   const empty = brain.items.length === 0;
 
-  const addImage = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
-    if (res.canceled || !res.assets?.[0]) return;
-    const a = res.assets[0];
+  // Adding an image opens the drawer (your photos, or image search); the pick goes to the editor.
+  const [tray, setTray] = useState(false);
+  const addImage = () => setTray(true);
+  const onPicked = (a: Picked) => {
+    setTray(false);
     const imgW = a.width || 1000;
     const imgH = a.height || 1000;
     // New images go on the wall right in front of where you are looking.
-    const t = cam.current;
+    const t = { yaw: cam.yaw.value, pitch: cam.pitch.value };
     const { wall, u } = wallHit(brain, t.yaw);
     const { w: rw, d: rd } = roomDims[brain.size];
     const toWall = Math.min(rw, rd) / 2;
@@ -62,11 +76,8 @@ export function BrainScreen() {
         uri: a.uri,
         imgW,
         imgH,
-        format: formatFor(imgW, imgH),
-        shape: 'rounded',
-        scale: 1,
-        x: 0,
-        y: 0,
+        credit: a.credit,
+        crop: FULL_CROP,
         wall,
         u,
         v: clamp(EYE + Math.tan(t.pitch) * toWall, 0.8, 3),
@@ -96,7 +107,7 @@ export function BrainScreen() {
         mode="edit"
         live={active}
         spawn
-        camRef={cam}
+        camera={cam}
         selectedId={selectedId}
         onSelect={(id) => {
           setSelectedId(id);
@@ -120,7 +131,12 @@ export function BrainScreen() {
         pointerEvents="none"
         style={[
           styles.welcome,
-          { opacity: welcome, transform: [{ translateY: welcome.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] },
+          {
+            opacity: welcome,
+            transform: [
+              { translateY: welcome.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
+            ],
+          },
         ]}
       >
         <Glass radius={18} style={styles.welcomeCard}>
@@ -131,63 +147,117 @@ export function BrainScreen() {
 
       <View style={styles.bottom} pointerEvents="box-none">
         {selected ? (
-          <Glass style={styles.card}>
-            <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
-            <Text style={styles.hint}>Glisse-la le long des murs, elle passe même les coins</Text>
-            <Slider
-              label="Taille"
-              value={selected.size}
-              min={0.3}
-              max={roomDims[brain.size].h - 0.2}
-              onChange={(s) => updateItem({ ...selected, size: s })}
-            />
-            <View style={styles.row}>
-              <GlassButton label="Découper" onPress={() => setEditing({ item: selected, isNew: false })} />
-              <GlassButton
-                label="Retirer"
-                danger
-                onPress={() => {
-                  removeItem(selected.id);
-                  setSelectedId(null);
+          // A slip of the finger on this panel must never change page.
+          <PagerShield style={styles.shield}>
+            <Glass style={styles.card}>
+              <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
+              <Text style={styles.hint}>
+                Glisse-la le long des murs · à deux doigts dessus : tourne et agrandis
+              </Text>
+              <Slider
+                label="Taille"
+                value={selected.size}
+                min={0.3}
+                max={roomDims[brain.size].h - 0.2}
+                onChange={(s) => updateItem({ ...selected, size: s })}
+              />
+              <Slider
+                label={`Rotation ${Math.round(((selected.angle ?? 0) * 180) / Math.PI)}°`}
+                value={((selected.angle ?? 0) * 180) / Math.PI}
+                min={-180}
+                max={180}
+                onChange={(deg) => {
+                  // Sticks to straight angles (0°, ±90°, 180°) within 4°.
+                  const straight = Math.round(deg / 90) * 90;
+                  const d = Math.abs(deg - straight) < 4 ? straight : deg;
+                  updateItem({ ...selected, angle: (d * Math.PI) / 180 });
                 }}
               />
-              <PrimaryButton label="OK" onPress={() => setSelectedId(null)} />
-            </View>
-          </Glass>
+              {layers.above + layers.below > 0 && (
+                // Only shown when the image overlaps another one: one tap = one visible change.
+                <View style={styles.row}>
+                  <GlassButton
+                    icon="arrow-up"
+                    label="Devant"
+                    disabled={layers.above === 0}
+                    onPress={() => {
+                      tap('select');
+                      moveLayer(selected.id, 'up');
+                    }}
+                  />
+                  <GlassButton
+                    icon="arrow-down"
+                    label="Derrière"
+                    disabled={layers.below === 0}
+                    onPress={() => {
+                      tap('select');
+                      moveLayer(selected.id, 'down');
+                    }}
+                  />
+                </View>
+              )}
+              <View style={styles.row}>
+                <GlassButton
+                  label="Retoucher"
+                  onPress={() => setEditing({ item: selected, isNew: false })}
+                />
+                <GlassButton
+                  label="Retirer"
+                  danger
+                  onPress={() => {
+                    removeItem(selected.id);
+                    setSelectedId(null);
+                  }}
+                />
+                <PrimaryButton label="OK" onPress={() => setSelectedId(null)} />
+              </View>
+            </Glass>
+          </PagerShield>
         ) : empty ? (
           <Glass style={[styles.card, { alignItems: 'center', paddingVertical: 22 }]}>
             <Text style={label}>Cerveau · 0 image</Text>
             <Text style={styles.emptyTitle}>Une salle blanche, toute à toi</Text>
             <Text style={styles.emptyText}>
-              Colle ta première image au mur, juste devant toi.{'\n'}Tourne-toi : la pièce fait tout le tour.
+              Colle ta première image au mur, juste devant toi.{'\n'}Tourne-toi : la pièce fait tout
+              le tour.
             </Text>
-            <PrimaryButton big label="+ Ajouter une image" onPress={addImage} style={{ marginTop: 14 }} />
+            <PrimaryButton
+              big
+              label="+ Ajouter une image"
+              onPress={addImage}
+              style={{ marginTop: 14 }}
+            />
           </Glass>
         ) : (
           <View style={{ alignItems: 'center', gap: 10, alignSelf: 'stretch' }}>
             {panel === 'size' && (
-              <Glass radius={999} style={styles.sizeRow}>
-                {roomSizes.map((s) => (
-                  <GlassButton key={s.key} label={s.label} active={brain.size === s.key} onPress={() => setSize(s.key)} />
-                ))}
-              </Glass>
+              <PagerShield>
+                <Glass radius={999} style={styles.sizeRow}>
+                  {roomSizes.map((s) => (
+                    <GlassButton
+                      key={s.key}
+                      label={s.label}
+                      active={brain.size === s.key}
+                      onPress={() => setSize(s.key)}
+                    />
+                  ))}
+                </Glass>
+              </PagerShield>
             )}
             <View style={styles.row}>
               <PrimaryButton big label="+ Image" onPress={addImage} />
-              <GlassButton label="Taille" active={panel === 'size'} onPress={() => setPanel(panel === 'size' ? 'none' : 'size')} />
               <GlassButton
-                label="Recentrer"
-                onPress={() => {
-                  cam.current.yaw = Math.round(cam.current.yaw / (2 * Math.PI)) * 2 * Math.PI;
-                  cam.current.pitch = 0.04;
-                  cam.current.dolly = 0;
-                  cam.current.spin = 0;
-                }}
+                label="Taille"
+                active={panel === 'size'}
+                onPress={() => setPanel(panel === 'size' ? 'none' : 'size')}
               />
+              <GlassButton label="Recentrer" onPress={() => recenterCamera(cam)} />
             </View>
           </View>
         )}
       </View>
+
+      <ImageTray visible={tray} onClose={() => setTray(false)} onPick={onPicked} />
 
       <ImageEditor
         item={editing?.item ?? null}
@@ -206,29 +276,56 @@ export function BrainScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F2F2F0' },
-  header: {
-    position: 'absolute',
-    top: 108,
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  titleCard: { paddingHorizontal: 16, paddingVertical: 10, gap: 3 },
-  title: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5, color: colors.ink },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: accent },
-  welcome: { position: 'absolute', top: '40%', alignSelf: 'center' },
-  welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
-  welcomeText: { fontSize: 17, fontWeight: '700', color: colors.ink, letterSpacing: -0.3 },
-  bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
-  card: { alignSelf: 'stretch', maxWidth: 520, width: '100%', marginHorizontal: 'auto', padding: 16, gap: 8 },
-  hint: { fontSize: 13, color: colors.muted, textAlign: 'center', marginBottom: 2 },
-  row: { flexDirection: 'row', gap: 8, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' },
-  sizeRow: { flexDirection: 'row', gap: 6, padding: 6 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.ink, letterSpacing: -0.3, marginTop: 6 },
-  emptyText: { fontSize: 14, color: colors.muted, textAlign: 'center', marginTop: 6, lineHeight: 20 },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: '#F2F2F0' },
+    header: {
+      position: 'absolute',
+      top: 108,
+      left: 16,
+      right: 16,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    titleCard: { paddingHorizontal: 16, paddingVertical: 10, gap: 3 },
+    title: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5, color: c.ink },
+    metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: accent },
+    welcome: { position: 'absolute', top: '40%', alignSelf: 'center' },
+    welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
+    welcomeText: { fontSize: 17, fontWeight: '700', color: c.ink, letterSpacing: -0.3 },
+    bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
+    shield: { alignSelf: 'stretch', alignItems: 'center' },
+    card: {
+      alignSelf: 'stretch',
+      maxWidth: 520,
+      width: '100%',
+      marginHorizontal: 'auto',
+      padding: 16,
+      gap: 8,
+    },
+    hint: { fontSize: 13, color: c.muted, textAlign: 'center', marginBottom: 2 },
+    row: {
+      flexDirection: 'row',
+      gap: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+    },
+    sizeRow: { flexDirection: 'row', gap: 6, padding: 6 },
+    emptyTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: c.ink,
+      letterSpacing: -0.3,
+      marginTop: 6,
+    },
+    emptyText: {
+      fontSize: 14,
+      color: c.muted,
+      textAlign: 'center',
+      marginTop: 6,
+      lineHeight: 20,
+    },
+  });

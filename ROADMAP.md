@@ -133,7 +133,7 @@ src/
 
 ### Pour aller plus loin (sans menus compliqués)
 - [ ] **Pancartes texte** (quelques polices soignées)
-- [ ] **Recherche d'images intégrée** (Unsplash / Pexels, avec attribution) pour coller sans quitter l'app : l'idée de départ du « moteur de recherche dedans »
+- [ ] **Recherche d'images intégrée** (Unsplash / Pexels, avec attribution) pour coller sans quitter l'app : l'idée de départ du « moteur de recherche dedans ». *v0 faite avec Openverse (sans clé) ; passer par une fonction serveur pour Unsplash / Pexels avec le backend*
 - [ ] **Stickers / objets** simples
 - [ ] **Cadres** (passe-partout, bordure fine, sans cadre)
 - [ ] **Musique de profil** qui se lance quand on entre (l'esprit MySpace)
@@ -176,7 +176,11 @@ src/
 ## 7. Interface et performance
 
 - [ ] Animation de la caméra sortie de React (Reanimated ou Skia) → 60 images/s
-- [ ] `expo-image` avec cache, miniatures dans le feed, pleine résolution en plein écran
+  - [ ] Gestes et caméra sur le thread UI (Gesture Handler 3 + Reanimated 4) : suivi 1:1, élan `withDecay`, effet élastique, pincement logarithmique, tour automatique près des bords quand on porte une image (indépendant des Hz), petit retour haptique aux coins — *code fait, à tester sur iPhone*
+  - [ ] Inclinaison sur le thread UI (gravité Reanimated + filtre One-Euro + recentrage lent), coupée avec « Réduire les animations » — *code fait, à tester sur iPhone*
+  - [ ] Rendu natif en Skia (salle + images dans un canvas GPU), avec recadrage libre et gomme ; le web garde les vues `matrix3d` ; panneau caché avec images/s pour comparer
+  - [ ] Images redimensionnées à l'import, captures fixes dans le feed, mesure en `--no-dev`
+- [ ] `expo-image` avec cache, miniatures dans le feed, pleine résolution en plein écran (cache + préchargement faits ; miniatures avec le backend)
 - [ ] Feed : seul le post centré est animé
 - [ ] Squelettes de chargement, états vides soignés, messages d'erreur humains, mode hors-ligne en lecture
 - [ ] Règle de gestes claire et unique : **dans un cerveau, glisser = regarder** ; changer d'écran = onglets ou bords de l'écran
@@ -188,7 +192,7 @@ src/
 ## 8. Qualité et outillage
 
 - [ ] Branche `main` par défaut (aujourd'hui c'est `prototype-v1`)
-- [ ] ESLint + Prettier
+- [x] ESLint + Prettier
 - [ ] Tests unitaires du moteur (projection, murs, homographie) : c'est là que les bugs seraient invisibles
 - [ ] Tests de parcours (Maestro) : créer un compte, coller une image, publier
 - [ ] GitHub Actions : typecheck + lint + tests + build web à chaque PR
@@ -212,7 +216,34 @@ Durées indicatives à quelques heures par semaine avec Claude.
 
 ### Phase 0 — Consolider le prototype · ~1–2 semaines
 - [ ] Tester sur iPhone : gestes, perspective des affiches, inclinaison, fluidité → liste des bugs
-- [ ] `main` comme branche par défaut, ESLint/Prettier, CI de base
+  - [x] Images lentes à charger → `expo-image` (cache), préchargement, photos réduites à l'import, apparition en fondu
+  - [x] Posts mal délimités dans le feed → fond du feed gris nacré
+  - [ ] Caméra pas assez fluide → sortir la caméra de React (Reanimated + Gesture Handler)
+  - [x] Slider de taille qui faisait défiler toute l'app → bloque le swipe pendant qu'on le glisse
+  - [x] Monde : carte plein écran façon Snap Map (bulles, noms au zoom, zoom jusqu'à la ville)
+  - [x] Accueil : posts façon Insta (j'aime, commentaires, partage, enregistrer, description)
+  - [x] Cerveau : accès aux photos au premier lancement, tiroir photos + recherche d'images
+  - [x] Découpe plus précise : recadrage libre (4 encoches) + gomme (effacer / restaurer, annuler) ; formats et formes retirés
+  - [x] Tourner dans un post faisait changer d'onglet → swipe bloqué sauf au bord de l'écran
+  - [x] Arêtes des murs plus marquées
+  - [x] Recherche « ne répond pas » → pages de 20 (limite Openverse sans compte) + secours Wikimedia Commons
+  - [ ] Gomme : zoom à deux doigts pour les détails
+  - [x] Rotation de l'image posée (deux doigts dessus ou curseur), en plus de la rotation du recadrage
+  - [x] Salles réduites (la grande = l'ancienne moyenne), anciens cerveaux mis à l'échelle
+  - [x] Monde saccadé → animé seulement sur sa page (il tournait en fond 60 fois/s), une seule boucle, côtes simplifiées selon le zoom, élan
+  - [x] Couches : Devant / Derrière, une image qui chevauche à la fois
+  - [x] Bouton paramètres (haut gauche) + écran Paramètres
+  - [x] Mode sombre (Auto / Clair / Sombre), les cerveaux restent blancs à l'intérieur
+  - [x] Gomme utilisable en partant de l'extérieur de l'image (pour arrondir les bords)
+  - [x] Rotation du cadrage : poignée au-dessus du cadre (façon Canva), aimantée à 0/90/180°, le cadre rétrécit pour rester dans la photo
+  - [x] Glitch de page en tournant dans une salle → gestes natifs (react-native-gesture-handler) : la salle bloque le swipe de page au niveau du système
+  - [x] Images superposées dans le désordre → dessinées dans l'ordre où elles ont été collées
+  - [x] Image sélectionnée qui bougeait au moindre glisser → elle ne bouge que si le doigt part dessus, suit exactement le doigt, et la caméra tourne près des bords
+  - [x] Recherche : faux « bug » pendant le chargement (grille qui respire), pages chargées en chaîne puis effacées par une erreur, tiroir qui rouvrait sur le mauvais contenu
+  - [ ] Recherche « comme Google » : clé Pexels à créer (gratuite) → `.env.local` ; à passer dans une fonction serveur avec le backend
+  - [ ] Caméra sur Reanimated (calcul de la vue hors de React) si la fluidité n'est pas encore au niveau
+- [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
+- [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur
 - [ ] Passage à Expo Router
 - [ ] Décisions ouvertes (section 11)
