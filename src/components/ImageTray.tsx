@@ -4,16 +4,12 @@ import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Animated,
   FlatList,
   Linking,
   Modal,
   Pressable,
-  ScrollView,
-  ScrollViewInstance,
   StyleSheet,
   Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -25,24 +21,18 @@ import {
   PhotoAccess,
   Picked,
   pickPhoto,
-  pickSearchResult,
   requestPhotoAccess,
-  searchImages,
-  SEARCH_SOURCES,
-  SearchResult,
   Tile,
 } from '../photos';
-import { Palette, label, radius } from '../theme';
+import { Palette, radius } from '../theme';
 import { useStyles, useTheme } from '../ThemeContext';
-import { PillFill, PrimaryButton, tap } from './Glass';
+import { PrimaryButton, tap } from './Glass';
 
-const TABS = ['Mes photos', 'Recherche'] as const;
-const SUGGESTIONS = ['architecture', 'céramique', 'nature', 'texture', 'peinture', 'design'];
 const GAP = 2;
 
 /**
- * Drawer to add an image while you build: your photos (recent first, scroll for older ones),
- * and, one swipe to the side, an image search engine.
+ * Drawer to add an image while you build: your photos, recent first, scroll for older ones.
+ * (The built-in image search is paused: free sources did not look good enough.)
  */
 export function ImageTray({
   visible,
@@ -57,15 +47,7 @@ export function ImageTray({
   const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const sheetW = Math.min(width, 640);
-  const [tab, setTab] = useState(0);
-  const pager = useRef<ScrollViewInstance>(null);
   const [busy, setBusy] = useState<string | null>(null);
-
-  const go = (i: number) => {
-    tap('select');
-    setTab(i);
-    pager.current?.scrollTo({ x: i * sheetW, animated: true });
-  };
 
   /** Runs the (slow) import of a tile while showing a spinner on it. */
   const pick = async (id: string, load: () => Promise<Picked>) => {
@@ -88,42 +70,12 @@ export function ImageTray({
       <View style={[styles.sheet, { height: Math.round(height * 0.66), width: sheetW }]}>
         <View style={styles.grip} />
         <View style={styles.header}>
-          <View style={styles.segment}>
-            {TABS.map((t, i) => (
-              <Pressable key={t} onPress={() => go(i)} style={styles.segTab}>
-                {tab === i && <PillFill />}
-                <Text style={[styles.segText, tab === i && styles.segTextOn]}>{t}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <Text style={styles.title}>Mes photos</Text>
           <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fermer">
             <Ionicons name="close" size={24} color={colors.ink} />
           </Pressable>
         </View>
-        <ScrollView
-          ref={pager}
-          horizontal
-          pagingEnabled
-          // The drawer's content is rebuilt each time it opens: put it back on the tab shown above.
-          contentOffset={{ x: tab * sheetW, y: 0 }}
-          onLayout={() => pager.current?.scrollTo({ x: tab * sheetW, animated: false })}
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={(e) => {
-            const i = Math.round(e.nativeEvent.contentOffset.x / sheetW);
-            if (i !== tab) {
-              tap('select');
-              setTab(i);
-            }
-          }}
-          style={{ flex: 1 }}
-        >
-          <View style={{ width: sheetW }}>
-            <PhotosPage width={sheetW} busy={busy} onPick={pick} visible={visible} />
-          </View>
-          <View style={{ width: sheetW }}>
-            <SearchPage width={sheetW} busy={busy} onPick={pick} />
-          </View>
-        </ScrollView>
+        <PhotosPage width={sheetW} busy={busy} onPick={pick} visible={visible} />
       </View>
     </Modal>
   );
@@ -284,159 +236,6 @@ function PhotosPage({
   );
 }
 
-function SearchPage({
-  width,
-  busy,
-  onPick,
-}: {
-  width: number;
-  busy: string | null;
-  onPick: PickFn;
-}) {
-  const { colors } = useTheme();
-  const styles = useStyles(makeStyles);
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'error' | 'limit'>('idle');
-  const state = useRef({ q: '', page: 1, more: false, loading: false });
-  const abort = useRef<AbortController | null>(null);
-  const cols = 3;
-  const size = (width - GAP * cols) / cols;
-
-  const run = useCallback(async (q: string, next = false) => {
-    const s = state.current;
-    if (!q.trim() || (next && (!s.more || s.loading))) return;
-    abort.current?.abort();
-    const ctrl = new AbortController();
-    abort.current = ctrl;
-    const page = next ? s.page + 1 : 1;
-    s.loading = true;
-    if (!next) setStatus('loading');
-    try {
-      const res = await searchImages(q.trim(), page, ctrl.signal);
-      state.current = { q, page, more: res.more, loading: false };
-      setResults((r) => (next ? [...r, ...res.results] : res.results));
-      setStatus('idle');
-    } catch (e) {
-      s.loading = false;
-      if ((e as Error).name === 'AbortError') return;
-      // A later page failing (free limit reached…) keeps what is already shown: just stop there.
-      if (next) {
-        s.more = false;
-        return;
-      }
-      setStatus((e as Error).message === 'limit' ? 'limit' : 'error');
-    }
-  }, []);
-  /** More results only once the user actually scrolls (a short list would chain-load pages). */
-  const scrolled = useRef(false);
-
-  // Search as you type, after a short pause and from 2 letters (each request counts against
-  // the free limit). The grid switches to "loading" at once, so it never says "nothing found"
-  // while the search is still on its way.
-  const ready = query.trim().length >= 2;
-  useEffect(() => {
-    if (!ready) {
-      abort.current?.abort();
-      setResults([]);
-      setStatus('idle');
-      return;
-    }
-    setStatus('loading');
-    scrolled.current = false;
-    const t = setTimeout(() => run(query), 500);
-    return () => clearTimeout(t);
-  }, [query, ready, run]);
-
-  return (
-    <View style={{ flex: 1 }}>
-      <View style={styles.search}>
-        <Ionicons name="search" size={18} color={colors.muted} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Chercher une image…"
-          placeholderTextColor={colors.muted}
-          style={styles.searchInput}
-          returnKeyType="search"
-          onSubmitEditing={() => run(query)}
-          autoCorrect={false}
-        />
-        {!!query && (
-          <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Effacer">
-            <Ionicons name="close-circle" size={18} color={colors.muted} />
-          </Pressable>
-        )}
-      </View>
-
-      {!ready ? (
-        <View style={styles.suggestions}>
-          {SUGGESTIONS.map((s) => (
-            <Pressable key={s} onPress={() => setQuery(s)} style={styles.chip}>
-              <Text style={styles.chipText}>{s}</Text>
-            </Pressable>
-          ))}
-          <Text style={[label, styles.credit]}>{SEARCH_SOURCES}</Text>
-        </View>
-      ) : status === 'loading' ? (
-        <SkeletonGrid cols={cols} size={size} />
-      ) : status === 'error' || status === 'limit' ? (
-        <Text style={styles.empty}>
-          {status === 'limit'
-            ? 'Beaucoup de recherches d’un coup : réessaie dans une minute.'
-            : 'La recherche ne répond pas. Vérifie ta connexion.'}
-        </Text>
-      ) : (
-        <FlatList
-          data={results}
-          keyExtractor={(r) => r.id}
-          numColumns={cols}
-          key={cols}
-          keyboardDismissMode="on-drag"
-          contentContainerStyle={{ paddingBottom: 30 }}
-          onScrollBeginDrag={() => {
-            scrolled.current = true;
-          }}
-          onEndReached={() => scrolled.current && run(state.current.q, true)}
-          onEndReachedThreshold={0.8}
-          ListEmptyComponent={<Text style={styles.empty}>Rien trouvé pour « {query} ».</Text>}
-          renderItem={({ item }) => (
-            <TileView
-              uri={item.thumb}
-              size={size}
-              busy={busy === item.id}
-              onPress={() => onPick(item.id, () => pickSearchResult(item))}
-            />
-          )}
-        />
-      )}
-    </View>
-  );
-}
-
-/** Pale tiles breathing while results are on their way: clearly "loading", never "broken". */
-function SkeletonGrid({ cols, size }: { cols: number; size: number }) {
-  const styles = useStyles(makeStyles);
-  const pulse = useRef(new Animated.Value(0.45)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 650, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.45, duration: 650, useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
-  return (
-    <Animated.View style={[styles.skeleton, { opacity: pulse }]}>
-      {Array.from({ length: cols * 4 }, (_, i) => (
-        <View key={i} style={[styles.skeletonTile, { width: size, height: size }]} />
-      ))}
-    </Animated.View>
-  );
-}
-
 function Notice({
   icon,
   title,
@@ -491,6 +290,7 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.line,
       alignSelf: 'center',
     },
+    title: { fontSize: 17, fontWeight: '700', color: c.ink, letterSpacing: -0.3 },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -498,15 +298,6 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 10,
     },
-    segment: {
-      flexDirection: 'row',
-      padding: 3,
-      borderRadius: 999,
-      backgroundColor: c.feed,
-    },
-    segTab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, overflow: 'hidden' },
-    segText: { fontSize: 14, fontWeight: '600', color: c.soft },
-    segTextOn: { color: c.primaryText },
     tileBusy: {
       ...StyleSheet.absoluteFill,
       backgroundColor: 'rgba(0,0,0,0.35)',
@@ -517,29 +308,6 @@ const makeStyles = (c: Palette) =>
     limitedText: { fontSize: 13, color: c.muted },
     link: { color: c.ink, fontWeight: '600', textDecorationLine: 'underline' },
     empty: { fontSize: 14, color: c.muted, textAlign: 'center', marginTop: 40, padding: 20 },
-    search: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      marginHorizontal: 14,
-      marginBottom: 10,
-      paddingHorizontal: 14,
-      borderRadius: 999,
-      backgroundColor: c.feed,
-    },
-    searchInput: { flex: 1, fontSize: 15, color: c.ink, paddingVertical: 10 },
-    suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 14 },
-    chip: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 999,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
-    },
-    chipText: { fontSize: 14, color: c.ink },
-    credit: { width: '100%', marginTop: 18 },
-    skeleton: { flexDirection: 'row', flexWrap: 'wrap' },
-    skeletonTile: { margin: GAP / 2, backgroundColor: c.feed },
     notice: { alignItems: 'center', paddingHorizontal: 28, paddingTop: 30 },
     noticeTitle: {
       fontSize: 18,

@@ -133,7 +133,7 @@ src/
 
 ### Pour aller plus loin (sans menus compliqués)
 - [ ] **Pancartes texte** (quelques polices soignées)
-- [ ] **Recherche d'images intégrée** (Unsplash / Pexels, avec attribution) pour coller sans quitter l'app : l'idée de départ du « moteur de recherche dedans ». *v0 faite avec Openverse (sans clé) ; passer par une fonction serveur pour Unsplash / Pexels avec le backend*
+- [ ] **Recherche d'images intégrée** *(en pause)* (Unsplash / Pexels, avec attribution) pour coller sans quitter l'app : l'idée de départ du « moteur de recherche dedans ». *v0 faite avec Openverse (sans clé) ; passer par une fonction serveur pour Unsplash / Pexels avec le backend*
 - [ ] **Stickers / objets** simples
 - [ ] **Cadres** (passe-partout, bordure fine, sans cadre)
 - [ ] **Musique de profil** qui se lance quand on entre (l'esprit MySpace)
@@ -240,7 +240,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Images superposées dans le désordre → dessinées dans l'ordre où elles ont été collées
   - [x] Image sélectionnée qui bougeait au moindre glisser → elle ne bouge que si le doigt part dessus, suit exactement le doigt, et la caméra tourne près des bords
   - [x] Recherche : faux « bug » pendant le chargement (grille qui respire), pages chargées en chaîne puis effacées par une erreur, tiroir qui rouvrait sur le mauvais contenu
-  - [ ] Recherche « comme Google » : Pexels ne délivre plus de clés → Pixabay branché (clé gratuite immédiate, recherche en français) : reste à créer la clé → `.env.local` ; à passer dans une fonction serveur avec le backend
+  - [x] Moteur de recherche d'images intégré **mis en pause** (Openverse / Wikimedia / Pixabay pas assez beaux, Pexels fermé, Pinterest sans recherche ouverte) : retiré du tiroir. Pistes pour plus tard : coller un lien Pinterest, Unsplash, « Partager vers Mindspace » (build natif)
   - [x] Caméra sur Reanimated (calcul de la vue hors de React) : fait par la session « optimisation fluide », fusionné
 - [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
