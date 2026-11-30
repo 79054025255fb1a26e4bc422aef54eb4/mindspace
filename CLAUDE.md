@@ -20,7 +20,7 @@ Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture s
   - Arrivée animée (« spawn ») : on arrive en regardant le plafond puis on se pose, message « Connexion établie · Bienvenue dans ton cerveau ».
   - Cerveau vide = la salle + une carte d'accueil pour ajouter sa première image.
   - Ajout d'images : au premier lancement on demande l'accès aux photos (comme Snap) ; « + Image » ouvre un tiroir avec ses photos (récentes d'abord) et, en glissant sur le côté, une recherche d'images (Openverse pour l'instant).
-  - Images : collées sur le mur en face de soi, on les fait glisser le long des murs (elles passent les coins) et monter/descendre, curseur taille, retouche : **recadrage libre** (4 encoches sur les côtés, jamais au-delà de la photo) et **gomme** (effacer / restaurer). Plus de formats ni de formes imposés : si on veut de l'arrondi, on le gomme soi-même. Toujours gardées entièrement sur leur mur.
+  - Images : collées sur le mur en face de soi, on les fait glisser le long des murs (elles passent les coins) et monter/descendre, curseur taille, retouche : **recadrage libre** (4 encoches sur les côtés, poignée de rotation au-dessus du cadre façon Canva, jamais au-delà de la photo) et **gomme** (effacer / restaurer, utilisable en partant de l'extérieur de l'image). Plus de formats ni de formes imposés : si on veut de l'arrondi, on le gomme soi-même. Toujours gardées entièrement sur leur mur.
   - Taille de la salle : petite / moyenne / grande. **Pas de choix de couleur** (retiré à la demande).
   - Ludique : apparition avec rebond, retours haptiques, boutons qui rebondissent, élan quand on tourne.
 
@@ -37,7 +37,7 @@ Monétisation prévue : freemium, abonnement pour les vidéos.
 - Expo (SDK 58) + React Native + TypeScript, doit tourner dans **Expo Go** (pas de module natif hors Expo Go sans en parler d'abord).
 - Moteur 360° 2.5D maison dans `src/scene.ts` : caméra (yaw/pitch/dolly + inclinaison), projection, faces de la salle découpées contre le plan de la caméra (correct à tous les angles). Images sur les murs : un `Item` a `wall` + `u` (position le long du mur) + `v` (hauteur) ; on projette ses 4 coins et on déforme la vue de l'image avec une matrice de perspective (`quadMatrix`, homographie). Sur le web la matrice passe en `matrix3d`, sur iOS/Android en `matrix`.
 - Salle dessinée dans `src/components/RoomBackdrop.tsx` (react-native-svg), rendu + gestes dans `BrainView.tsx`.
-- Retouche des images : un `Item` garde `crop` (zone visible de la photo, en fractions) et `erase` (traits de gomme en pixels de la photo). Rendu partagé entre l'éditeur et la scène dans `src/components/Poster.tsx` (image simple en cache, ou SVG avec masque dès qu'il y a de la gomme).
+- Retouche des images : un `Item` garde `crop` (zone visible de la photo, en fractions, + `rot`, géométrie dans `src/crop.ts`) et `erase` (traits de gomme en pixels de la photo). Rendu partagé entre l'éditeur et la scène dans `src/components/Poster.tsx` (image simple en cache, ou SVG avec masque dès qu'il y a de la gomme).
 - `expo-sensors` (inclinaison), `expo-blur` + `expo-linear-gradient` (verre), `expo-haptics` (vibrations). Seule la page visible est animée (`page` dans `PagerContext`).
 - Globe : `d3-geo` + `react-native-svg` + `world-atlas`.
 - Sauvegarde locale : AsyncStorage (`src/store.tsx`). Prévu : Supabase, RevenueCat.

@@ -1,5 +1,8 @@
-/** Part of the source image that is shown, as fractions of its width / height (0..1). */
-export type Crop = { x: number; y: number; w: number; h: number };
+/**
+ * Part of the source image that is shown, as fractions of its width / height (0..1): the frame
+ * before rotation, then turned by `rot` radians (clockwise) around its center.
+ */
+export type Crop = { x: number; y: number; w: number; h: number; rot?: number };
 
 export const FULL_CROP: Crop = { x: 0, y: 0, w: 1, h: 1 };
 

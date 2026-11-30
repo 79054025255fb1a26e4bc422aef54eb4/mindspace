@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useId, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, Image as SvgImage, Mask, Path, Rect } from 'react-native-svg';
+import { ImageStyle, StyleSheet, View } from 'react-native';
+import Svg, { Defs, G, Image as SvgImage, Mask, Path, Rect } from 'react-native-svg';
+import { frameOf } from '../crop';
 import { Crop, Item, itemRatio, Stroke } from '../types';
 
 /** What you see before an image has arrived: a pale pearl, then the image fades in. */
@@ -18,6 +19,28 @@ export const strokePath = (s: Stroke) => {
   for (let i = 2; i < p.length; i += 2) d += `L${p[i].toFixed(1)} ${p[i + 1].toFixed(1)}`;
   return d;
 };
+
+/**
+ * Places the whole photo behind the poster's window: the frame's center in the middle of the
+ * poster, turned back by the frame's rotation (around that center) so the frame reads upright.
+ */
+function imageStyle(item: Item, crop: Crop, width: number, height: number): ImageStyle {
+  const f = frameOf({ crop, imgW: item.imgW, imgH: item.imgH });
+  const k = width / f.w;
+  return {
+    position: 'absolute' as const,
+    width: item.imgW * k,
+    height: item.imgH * k,
+    left: width / 2 - f.cx * k,
+    top: height / 2 - f.cy * k,
+    ...(f.rot
+      ? {
+          transformOrigin: [f.cx * k, f.cy * k, 0] as [number, number, number],
+          transform: [{ rotate: `${-f.rot}rad` }],
+        }
+      : null),
+  };
+}
 
 /**
  * An image as it appears on a wall or in the editor: cropped, with the eraser applied.
@@ -53,13 +76,7 @@ export function PosterImage({
         contentFit="fill"
         cachePolicy="memory-disk"
         transition={IMAGE_FADE}
-        style={{
-          position: 'absolute',
-          width: width / crop.w,
-          height: height / crop.h,
-          left: (-crop.x * width) / crop.w,
-          top: (-crop.y * height) / crop.h,
-        }}
+        style={imageStyle(item, crop, width, height)}
       />
       {gloss && (
         <>
@@ -112,28 +129,28 @@ function MaskedPicture({
       )),
     [item.erase]
   );
+  const f = frameOf({ crop, imgW, imgH });
+  // Image space → poster space: frame center to the middle, rotation undone.
+  const place = `translate(${f.w / 2} ${f.h / 2}) rotate(${(-f.rot * 180) / Math.PI}) translate(${-f.cx} ${-f.cy})`;
   return (
-    <Svg
-      width={width}
-      height={height}
-      viewBox={`${crop.x * imgW} ${crop.y * imgH} ${crop.w * imgW} ${crop.h * imgH}`}
-      preserveAspectRatio="none"
-    >
+    <Svg width={width} height={height} viewBox={`0 0 ${f.w} ${f.h}`} preserveAspectRatio="none">
       <Defs>
         <Mask id={id} maskUnits="userSpaceOnUse" x={0} y={0} width={imgW} height={imgH}>
           <Rect x={0} y={0} width={imgW} height={imgH} fill="#fff" />
           {strokes}
         </Mask>
       </Defs>
-      <SvgImage
-        href={{ uri: item.uri }}
-        x={0}
-        y={0}
-        width={imgW}
-        height={imgH}
-        preserveAspectRatio="none"
-        mask={`url(#${id})`}
-      />
+      <G transform={place}>
+        <SvgImage
+          href={{ uri: item.uri }}
+          x={0}
+          y={0}
+          width={imgW}
+          height={imgH}
+          preserveAspectRatio="none"
+          mask={`url(#${id})`}
+        />
+      </G>
     </Svg>
   );
 }

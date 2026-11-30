@@ -224,6 +224,8 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Arêtes des murs plus marquées
   - [x] Recherche « ne répond pas » → pages de 20 (limite Openverse sans compte) + secours Wikimedia Commons
   - [ ] Gomme : zoom à deux doigts pour les détails
+  - [x] Gomme utilisable en partant de l'extérieur de l'image (pour arrondir les bords)
+  - [x] Rotation du cadrage : poignée au-dessus du cadre (façon Canva), aimantée à 0/90/180°, le cadre rétrécit pour rester dans la photo
   - [x] Glitch de page en tournant dans une salle → gestes natifs (react-native-gesture-handler) : la salle bloque le swipe de page au niveau du système
   - [x] Images superposées dans le désordre → dessinées dans l'ordre où elles ont été collées
   - [x] Image sélectionnée qui bougeait au moindre glisser → elle ne bouge que si le doigt part dessus, suit exactement le doigt, et la caméra tourne près des bords
