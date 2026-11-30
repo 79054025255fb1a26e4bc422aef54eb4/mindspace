@@ -73,8 +73,10 @@ export type Person = {
 };
 
 /** Width / height of the image as shown (after cropping). */
-export const itemRatio = (it: Pick<Item, 'crop' | 'imgW' | 'imgH'>) =>
-  (it.crop.w * it.imgW) / (it.crop.h * it.imgH);
+export function itemRatio(it: Pick<Item, 'crop' | 'imgW' | 'imgH'>) {
+  'worklet';
+  return (it.crop.w * it.imgW) / (it.crop.h * it.imgH);
+}
 
 /**
  * Room dimensions in meters: width (x), height, depth (z). Layout 2: everything scaled down so

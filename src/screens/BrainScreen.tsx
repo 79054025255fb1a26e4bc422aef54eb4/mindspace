@@ -12,7 +12,9 @@ import { BrainView } from '../components/BrainView';
 import { Glass, GlassButton, PrimaryButton, tap } from '../components/Glass';
 import { ImageEditor } from '../components/ImageEditor';
 import { Slider } from '../components/Slider';
-import { CameraTarget, clamp, clampOnWall, EYE, newTarget, wallHit } from '../scene';
+import { recenterCamera, resetCamera, useCamera } from '../camera';
+import { clamp, clampOnWall, EYE, wallHit } from '../scene';
+import { PagerShield } from '../components/PagerShield';
 import { PagerContext, uid, useBrain } from '../store';
 import { Palette, accent, label } from '../theme';
 import { useStyles } from '../ThemeContext';
@@ -32,7 +34,7 @@ export function BrainScreen() {
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [panel, setPanel] = useState<'none' | 'size'>('none');
   const [copied, setCopied] = useState(false);
-  const cam = useRef<CameraTarget>(newTarget());
+  const cam = useCamera();
   const active = page === BRAIN_PAGE;
 
   // Every time you enter your brain you "spawn" in it again, with a short boot message.
@@ -40,7 +42,7 @@ export function BrainScreen() {
   const welcome = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!active) return;
-    cam.current = newTarget();
+    resetCamera(cam);
     setVisit((n) => n + 1);
     welcome.setValue(0);
     Animated.sequence([
@@ -63,7 +65,7 @@ export function BrainScreen() {
     const imgW = a.width || 1000;
     const imgH = a.height || 1000;
     // New images go on the wall right in front of where you are looking.
-    const t = cam.current;
+    const t = { yaw: cam.yaw.value, pitch: cam.pitch.value };
     const { wall, u } = wallHit(brain, t.yaw);
     const { w: rw, d: rd } = roomDims[brain.size];
     const toWall = Math.min(rw, rd) / 2;
@@ -105,7 +107,7 @@ export function BrainScreen() {
         mode="edit"
         live={active}
         spawn
-        camRef={cam}
+        camera={cam}
         selectedId={selectedId}
         onSelect={(id) => {
           setSelectedId(id);
@@ -145,69 +147,72 @@ export function BrainScreen() {
 
       <View style={styles.bottom} pointerEvents="box-none">
         {selected ? (
-          <Glass style={styles.card}>
-            <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
-            <Text style={styles.hint}>
-              Glisse-la le long des murs · à deux doigts dessus : tourne et agrandis
-            </Text>
-            <Slider
-              label="Taille"
-              value={selected.size}
-              min={0.3}
-              max={roomDims[brain.size].h - 0.2}
-              onChange={(s) => updateItem({ ...selected, size: s })}
-            />
-            <Slider
-              label={`Rotation ${Math.round(((selected.angle ?? 0) * 180) / Math.PI)}°`}
-              value={((selected.angle ?? 0) * 180) / Math.PI}
-              min={-180}
-              max={180}
-              onChange={(deg) => {
-                // Sticks to straight angles (0°, ±90°, 180°) within 4°.
-                const straight = Math.round(deg / 90) * 90;
-                const d = Math.abs(deg - straight) < 4 ? straight : deg;
-                updateItem({ ...selected, angle: (d * Math.PI) / 180 });
-              }}
-            />
-            {layers.above + layers.below > 0 && (
-              // Only shown when the image overlaps another one: one tap = one visible change.
-              <View style={styles.row}>
-                <GlassButton
-                  icon="arrow-up"
-                  label="Devant"
-                  disabled={layers.above === 0}
-                  onPress={() => {
-                    tap('select');
-                    moveLayer(selected.id, 'up');
-                  }}
-                />
-                <GlassButton
-                  icon="arrow-down"
-                  label="Derrière"
-                  disabled={layers.below === 0}
-                  onPress={() => {
-                    tap('select');
-                    moveLayer(selected.id, 'down');
-                  }}
-                />
-              </View>
-            )}
-            <View style={styles.row}>
-              <GlassButton
-                label="Retoucher"
-                onPress={() => setEditing({ item: selected, isNew: false })}
+          // A slip of the finger on this panel must never change page.
+          <PagerShield style={styles.shield}>
+            <Glass style={styles.card}>
+              <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
+              <Text style={styles.hint}>
+                Glisse-la le long des murs · à deux doigts dessus : tourne et agrandis
+              </Text>
+              <Slider
+                label="Taille"
+                value={selected.size}
+                min={0.3}
+                max={roomDims[brain.size].h - 0.2}
+                onChange={(s) => updateItem({ ...selected, size: s })}
               />
-              <GlassButton
-                label="Retirer"
-                danger
-                onPress={() => {
-                  removeItem(selected.id);
-                  setSelectedId(null);
+              <Slider
+                label={`Rotation ${Math.round(((selected.angle ?? 0) * 180) / Math.PI)}°`}
+                value={((selected.angle ?? 0) * 180) / Math.PI}
+                min={-180}
+                max={180}
+                onChange={(deg) => {
+                  // Sticks to straight angles (0°, ±90°, 180°) within 4°.
+                  const straight = Math.round(deg / 90) * 90;
+                  const d = Math.abs(deg - straight) < 4 ? straight : deg;
+                  updateItem({ ...selected, angle: (d * Math.PI) / 180 });
                 }}
               />
-              <PrimaryButton label="OK" onPress={() => setSelectedId(null)} />
-            </View>
-          </Glass>
+              {layers.above + layers.below > 0 && (
+                // Only shown when the image overlaps another one: one tap = one visible change.
+                <View style={styles.row}>
+                  <GlassButton
+                    icon="arrow-up"
+                    label="Devant"
+                    disabled={layers.above === 0}
+                    onPress={() => {
+                      tap('select');
+                      moveLayer(selected.id, 'up');
+                    }}
+                  />
+                  <GlassButton
+                    icon="arrow-down"
+                    label="Derrière"
+                    disabled={layers.below === 0}
+                    onPress={() => {
+                      tap('select');
+                      moveLayer(selected.id, 'down');
+                    }}
+                  />
+                </View>
+              )}
+              <View style={styles.row}>
+                <GlassButton
+                  label="Retoucher"
+                  onPress={() => setEditing({ item: selected, isNew: false })}
+                />
+                <GlassButton
+                  label="Retirer"
+                  danger
+                  onPress={() => {
+                    removeItem(selected.id);
+                    setSelectedId(null);
+                  }}
+                />
+                <PrimaryButton label="OK" onPress={() => setSelectedId(null)} />
+              </View>
+            </Glass>
+          </PagerShield>
         ) : empty ? (
           <Glass style={[styles.card, { alignItems: 'center', paddingVertical: 22 }]}>
             <Text style={label}>Cerveau · 0 image</Text>
@@ -226,16 +231,18 @@ export function BrainScreen() {
         ) : (
           <View style={{ alignItems: 'center', gap: 10, alignSelf: 'stretch' }}>
             {panel === 'size' && (
-              <Glass radius={999} style={styles.sizeRow}>
-                {roomSizes.map((s) => (
-                  <GlassButton
-                    key={s.key}
-                    label={s.label}
-                    active={brain.size === s.key}
-                    onPress={() => setSize(s.key)}
-                  />
-                ))}
-              </Glass>
+              <PagerShield>
+                <Glass radius={999} style={styles.sizeRow}>
+                  {roomSizes.map((s) => (
+                    <GlassButton
+                      key={s.key}
+                      label={s.label}
+                      active={brain.size === s.key}
+                      onPress={() => setSize(s.key)}
+                    />
+                  ))}
+                </Glass>
+              </PagerShield>
             )}
             <View style={styles.row}>
               <PrimaryButton big label="+ Image" onPress={addImage} />
@@ -244,15 +251,7 @@ export function BrainScreen() {
                 active={panel === 'size'}
                 onPress={() => setPanel(panel === 'size' ? 'none' : 'size')}
               />
-              <GlassButton
-                label="Recentrer"
-                onPress={() => {
-                  cam.current.yaw = Math.round(cam.current.yaw / (2 * Math.PI)) * 2 * Math.PI;
-                  cam.current.pitch = 0.04;
-                  cam.current.dolly = 0;
-                  cam.current.spin = 0;
-                }}
-              />
+              <GlassButton label="Recentrer" onPress={() => recenterCamera(cam)} />
             </View>
           </View>
         )}
@@ -297,6 +296,7 @@ const makeStyles = (c: Palette) =>
     welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
     welcomeText: { fontSize: 17, fontWeight: '700', color: c.ink, letterSpacing: -0.3 },
     bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
+    shield: { alignSelf: 'stretch', alignItems: 'center' },
     card: {
       alignSelf: 'stretch',
       maxWidth: 520,

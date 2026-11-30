@@ -1,62 +1,94 @@
-import { DeviceMotion } from 'expo-sensors';
-import React, { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View, ViewStyle } from 'react-native';
+import React, { memo, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
 import {
   GestureDetector,
+  GestureStateManager,
+  State,
   usePanGesture,
   usePinchGesture,
   useRotationGesture,
   useSimultaneousGestures,
   useTapGesture,
 } from 'react-native-gesture-handler';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  SharedValue,
+  useAnimatedStyle,
+  useDerivedValue,
+  useFrameCallback,
+  useReducedMotion,
+  useSharedValue,
+  withDecay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { CameraValues, SETTLE, useCamera } from '../camera';
+import { prefetchImages } from '../images';
 import {
-  CameraTarget,
+  Camera,
   cameraFor,
   clamp,
   clampOnWall,
   inQuad,
-  itemCorners,
-  newTarget,
   PITCH_MAX,
   PITCH_MIN,
-  project,
+  POSTER_W,
+  posterQuad,
   quadMatrix,
+  rubberBand,
   screenToWall,
+  View as ViewParams,
   viewParams,
   walkLimit,
 } from '../scene';
 import { PagerContext } from '../store';
+import { TiltDriver, useTilt } from '../tilt';
 import { Brain, Item, itemRatio } from '../types';
 import { tap } from './Glass';
 import { PosterImage } from './Poster';
-import { prefetchImages } from '../images';
 import { RoomBackdrop } from './RoomBackdrop';
 
 /**
  * - feed: drag sideways to look around 360°, tap = onPress, vertical drag scrolls the feed.
- * - view: drag to look around (and up/down a bit), pinch to walk forward.
+ * - view: drag to look around (and up/down a bit), pinch to walk forward, tilt for parallax.
  * - edit: same, plus tap selects an image; a drag that starts ON the selected image moves it
  *   (anywhere else it turns the camera). Near the screen edges the camera turns to follow it.
  *
- * Gestures are native (react-native-gesture-handler): a drag in the room blocks the page swipe
- * at the OS level, so the app never starts sliding to the next page.
+ * Everything that moves runs on the UI thread: gestures (Gesture Handler) write the camera's
+ * shared values, posters and walls are recomputed from them (Reanimated). React only renders
+ * when the brain itself changes, never while you look around. A drag in the room blocks the
+ * page swipe natively, so the app never starts sliding to the next page.
  */
 export type BrainViewMode = 'feed' | 'view' | 'edit';
 
-/** Full-screen room only: strips on the left/right edges where a swipe still changes page. */
-const PAGE_EDGE = 24;
+/**
+ * A drag that starts this close to a side of the screen, horizontal and fast, changes page
+ * instead of turning the room. A slow one still turns the room.
+ */
+const PAGE_EDGE = 32;
+/** How far (px) an edge drag goes before deciding, and the speed (px/ms) that means "next page". */
+const EDGE_DECIDE = 14;
+const EDGE_SPEED = 0.45;
 /** While carrying an image, this close to a side the camera turns (faster near the edge). */
 const CARRY_EDGE = 70;
-const CARRY_SPEED = 0.022;
+/** Radians per second at the very edge. */
+const CARRY_SPEED = 1.3;
+/** Spin keeps going after a fling and slows down like an iOS list. Per millisecond. */
+const DECELERATION = 0.996;
+/** Pinch: meters walked per unit of log(scale). Same feel on every screen size. */
+const PINCH_WALK = 3;
+/** Where the arrival animation starts, relative to where you will end up. */
+const SPAWN = { yaw: -0.7, pitch: 0.71, dolly: -1.5 };
+const IS_WEB = Platform.OS === 'web';
 
-/** Images are laid out at this width, then warped onto the wall by a perspective matrix. */
-const BASE_W = 360;
-
-/** RN takes a 4x4 matrix as `matrix`; react-native-web only understands it as `matrix3d`. */
-const warp = (m: number[]) =>
-  (Platform.OS === 'web' ? { matrix3d: m } : { matrix: m }) as unknown as { matrix: number[] };
-
-const easeOutBack = (t: number) => 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2);
+/** Calls the latest version of a callback, through a function that never changes. */
+function useEvent<A extends unknown[]>(fn: ((...args: A) => void) | undefined) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  return useCallback((...args: A) => ref.current?.(...args), []);
+}
 
 type Props = {
   brain: Brain;
@@ -64,7 +96,7 @@ type Props = {
   height: number;
   mode: BrainViewMode;
   style?: ViewStyle;
-  /** When false the view is a still frame: no tilt, no animation (off-screen posts). */
+  /** When false the view is a still frame: no tilt, no arrival animation (off-screen posts). */
   live?: boolean;
   /** Arrival animation: you "spawn" looking at the ceiling and settle on the room. */
   spawn?: boolean;
@@ -73,12 +105,69 @@ type Props = {
   onMoveItem?: (item: Item) => void;
   onPress?: () => void;
   /** Lets a parent drive or read the camera (zoom buttons, placing new images where you look). */
-  camRef?: React.RefObject<CameraTarget>;
+  camera?: CameraValues;
 };
 
 /** The image itself never changes while the camera moves, only its matrix does: memoized. */
-const Poster = memo(function Poster({ item, selected }: { item: Item; selected: boolean }) {
-  return <PosterImage item={item} width={BASE_W} outline={selected} gloss />;
+const PosterContent = memo(function PosterContent({
+  item,
+  selected,
+}: {
+  item: Item;
+  selected: boolean;
+}) {
+  return <PosterImage item={item} width={POSTER_W} outline={selected} gloss />;
+});
+
+/** One image on a wall: its 4 corners are projected and the view is warped there, on the UI thread. */
+const Poster = memo(function Poster({
+  item,
+  room,
+  v,
+  cam,
+  dragged,
+  selected,
+  born,
+}: {
+  item: Item;
+  room: Brain;
+  v: ViewParams;
+  cam: SharedValue<Camera>;
+  dragged: SharedValue<Item | null>;
+  selected: boolean;
+  born: boolean;
+}) {
+  const h = POSTER_W / itemRatio(item);
+  // Pop-in with a little bounce for images added while the view is open.
+  const grow = useSharedValue(born ? 0.01 : 1);
+  useEffect(() => {
+    if (born) grow.value = withTiming(1, { duration: 550, easing: Easing.out(Easing.back(1.4)) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const style = useAnimatedStyle(() => {
+    const d = dragged.value;
+    const it = d && d.id === item.id ? d : item;
+    const q = posterQuad(v, cam.value, room, it, grow.value);
+    // Behind you, too close, or off to the side: stays mounted (never reloads), just hidden.
+    if (!q) return { opacity: 0 };
+    const m = quadMatrix(q, POSTER_W, h);
+    if (!m) return { opacity: 0 };
+    // RN takes a 4x4 matrix as `matrix`; react-native-web only understands it as `matrix3d`.
+    return {
+      opacity: 1,
+      transform: [(IS_WEB ? { matrix3d: m } : { matrix: m }) as unknown as { matrix: number[] }],
+    };
+  }, [item, room, v, h]);
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.poster, { width: POSTER_W, height: h }, style]}
+    >
+      <PosterContent item={item} selected={selected} />
+    </Animated.View>
+  );
 });
 
 export function BrainView({
@@ -93,192 +182,390 @@ export function BrainView({
   onSelect,
   onMoveItem,
   onPress,
-  camRef,
+  camera,
 }: Props) {
   const { gesture: pager } = useContext(PagerContext);
-  const ownTarget = useRef<CameraTarget>(newTarget());
-  const target = camRef ?? ownTarget;
-  const tilt = useRef({ x: 0, y: 0 });
-  const rawTilt = useRef({ x: 0, y: 0 });
+  const ownCamera = useCamera();
+  const cam = camera ?? ownCamera;
   const v = useMemo(() => viewParams(width, height), [width, height]);
-  const brainRef = useRef(brain);
-  brainRef.current = brain;
+  const feed = mode === 'feed';
+  const edit = mode === 'edit';
 
-  // The eased camera (what we draw) and the clock, both advanced every frame.
-  const eased = useRef<CameraTarget>(
-    spawn
-      ? { yaw: target.current!.yaw - 0.7, pitch: 0.75, dolly: -1.5, spin: 0 }
-      : { ...target.current! }
-  );
-  const [frame, setFrame] = useState({ cam: cameraFor(eased.current, tilt.current, brain), t: 0 });
-  const t0 = useRef(Date.now());
-  const grabbing = useRef(false);
-  const lastBorn = useRef(-10);
+  // What the gestures need to know, mirrored on the UI thread.
+  const brainSV = useSharedValue(brain);
+  const vSV = useSharedValue(v);
+  const selSV = useSharedValue<string | null>(selectedId ?? null);
+  /** While an image is carried, its live position (saved on release). */
+  const dragged = useSharedValue<Item | null>(null);
+  useEffect(() => {
+    brainSV.value = brain;
+    // The store now has the dropped position: stop overriding it.
+    dragged.value = null;
+  }, [brain, brainSV, dragged]);
+  useEffect(() => {
+    vSV.value = v;
+  }, [v, vSV]);
+  useEffect(() => {
+    selSV.value = selectedId ?? null;
+  }, [selectedId, selSV]);
 
-  /** What the current touch does: look around, or carry the selected image. */
-  const touch = useRef({
-    kind: 'look' as 'look' | 'item' | 'twist',
-    yaw: 0,
-    pitch: 0,
-    dolly: 0,
-    item: null as Item | null,
-    /** Offset between the finger's point on the wall and the image center, kept while carrying. */
-    du: 0,
-    dv: 0,
-    x: 0,
-    y: 0,
+  // ---------- Arrival ("spawn") ----------
+  const spawnT = useSharedValue(spawn ? 1 : 0);
+  useEffect(() => {
+    if (spawn && live)
+      spawnT.value = withTiming(0, { duration: 1700, easing: Easing.bezier(0.16, 1, 0.3, 1) });
+  }, [spawn, live, spawnT]);
+
+  // ---------- Tilt (parallax): sensor only while on screen, off with "reduce motion" ----------
+  const tilt = useTilt();
+  const reduceMotion = useReducedMotion();
+
+  // ---------- The camera actually drawn ----------
+  /** Computed right now (gestures need it before the next frame's derived values). */
+  const currentCamera = () => {
+    'worklet';
+    const s = spawnT.value;
+    return cameraFor(
+      {
+        yaw: cam.yaw.value + SPAWN.yaw * s,
+        pitch: cam.pitch.value + SPAWN.pitch * s,
+        dolly: cam.dolly.value + SPAWN.dolly * s,
+      },
+      { x: tilt.x.value, y: tilt.y.value },
+      brainSV.value
+    );
+  };
+  // Written out here, not through currentCamera(): Reanimated only watches the shared values a
+  // derived value references itself, not those hidden inside a function it calls.
+  const drawn = useDerivedValue(() => {
+    const s = spawnT.value;
+    return cameraFor(
+      {
+        yaw: cam.yaw.value + SPAWN.yaw * s,
+        pitch: cam.pitch.value + SPAWN.pitch * s,
+        dolly: cam.dolly.value + SPAWN.dolly * s,
+      },
+      { x: tilt.x.value, y: tilt.y.value },
+      brainSV.value
+    );
   });
-  /** Two fingers on the selected image (see startTwist): declared before the gestures use it. */
-  const twist = useRef({
-    on: false,
-    item: null as Item | null,
-    scale: 1,
-    rot: 0,
-    snapped: true,
-    /** Pinch and rotation each begin / finalize: the twist ends when both are done. */
-    live: 0,
-  });
-  // While dragging an image we render a local copy and only save on release.
-  const [dragged, setDragged] = useState<Item | null>(null);
-  const draggedRef = useRef<Item | null>(null);
+
+  // ---------- Callbacks back to React (only on discrete events, never per frame) ----------
+  const press = useEvent(onPress);
+  const select = useEvent(onSelect);
+  const moveItem = useEvent(onMoveItem);
+  const haptic = useCallback((kind: 'light' | 'select') => tap(kind), []);
+
+  /** Front-most image under the finger (the last stuck one wins). */
+  const pickAt = (x: number, y: number) => {
+    'worklet';
+    const b = brainSV.value;
+    const c = currentCamera();
+    const vv = vSV.value;
+    const dr = dragged.value;
+    for (let i = b.items.length - 1; i >= 0; i--) {
+      const it = dr && dr.id === b.items[i].id ? dr : b.items[i];
+      const q = posterQuad(vv, c, b, it);
+      if (q && inQuad(q, x, y)) return it;
+    }
+    return null;
+  };
+
+  // ---------- Carrying the selected image ----------
+  /** The image being carried, and the offset between the finger's point on the wall and its center. */
+  const carried = useSharedValue<{ item: Item; du: number; dv: number } | null>(null);
+  const fingerX = useSharedValue(0);
+  const fingerY = useSharedValue(0);
 
   /** Puts the carried image under the finger, for the camera as it is right now. */
   const carry = () => {
-    const t = touch.current;
-    if (t.kind !== 'item' || !t.item) return;
-    const b = brainRef.current;
-    const cam = cameraFor(target.current!, tilt.current, b);
-    const hit = screenToWall(b, v, cam, t.x, t.y);
+    'worklet';
+    const c = carried.value;
+    if (!c) return;
+    const b = brainSV.value;
+    const hit = screenToWall(b, vSV.value, currentCamera(), fingerX.value, fingerY.value);
     if (!hit) return;
-    const next = clampOnWall(b, { ...t.item, wall: hit.wall, u: hit.u + t.du, v: hit.v + t.dv });
-    draggedRef.current = next;
-    setDragged(next);
+    const next = clampOnWall(b, { ...c.item, wall: hit.wall, u: hit.u + c.du, v: hit.v + c.dv });
+    const prev = dragged.value ?? c.item;
+    if (next.wall !== prev.wall) scheduleOnRN(haptic, 'select'); // a little tick at each corner
+    dragged.value = next;
   };
-  const carryRef = useRef(carry);
-  carryRef.current = carry;
 
+  // Near a side while carrying, the camera turns gently towards it (time-based: same at 60/120 Hz).
+  const edgeTurn = useFrameCallback((f) => {
+    if (!carried.value) return;
+    const x = fingerX.value;
+    const w = vSV.value.w;
+    const edge =
+      x < CARRY_EDGE ? -(1 - x / CARRY_EDGE) : x > w - CARRY_EDGE ? 1 - (w - x) / CARRY_EDGE : 0;
+    if (edge === 0) return;
+    cam.yaw.value += (CARRY_SPEED * edge * (f.timeSincePreviousFrame ?? 16)) / 1000;
+    carry();
+  }, false);
   useEffect(() => {
-    if (!live) return;
-    let id: number;
-    let last = { yaw: NaN, pitch: 0, dolly: 0, tx: 0, ty: 0 };
-    const tick = () => {
-      const tg = target.current!;
-      // Carrying an image close to a side: the camera turns gently towards it.
-      const tc = touch.current;
-      if (grabbing.current && tc.kind === 'item') {
-        const edge =
-          tc.x < CARRY_EDGE
-            ? -(1 - tc.x / CARRY_EDGE)
-            : tc.x > width - CARRY_EDGE
-              ? 1 - (width - tc.x) / CARRY_EDGE
-              : 0;
-        if (edge !== 0) {
-          tg.yaw += CARRY_SPEED * edge;
-          carryRef.current();
+    edgeTurn.setActive(edit && live);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edit, live]);
+
+  // ---------- Two fingers on the selected image: twist to tilt it, pinch to resize it ----------
+  /** The image being twisted (its state when the two fingers landed) and the gesture so far. */
+  const twist = useSharedValue<{ item: Item; scale: number; rot: number; snapped: boolean } | null>(
+    null
+  );
+  /** Pinch and rotation each begin / finalize: the twist ends when both are done. */
+  const twoFingers = useSharedValue(0);
+
+  /** Starts a twist if both fingers are on the selected image. True when twisting. */
+  const startTwist = (x: number, y: number) => {
+    'worklet';
+    if (twist.value) return true;
+    const sel = selSV.value;
+    if (!edit || !sel) return false;
+    const hit = pickAt(x, y);
+    if (!hit || hit.id !== sel) return false;
+    // A one-finger carry hands over to the twist, from where the image was before it: the
+    // first finger may have nudged it before the second one landed.
+    const base = carried.value?.item ?? dragged.value ?? hit;
+    carried.value = null;
+    twist.value = { item: base, scale: 1, rot: 0, snapped: true };
+    scheduleOnRN(haptic, 'select');
+    return true;
+  };
+  const applyTwist = () => {
+    'worklet';
+    const tw = twist.value;
+    if (!tw) return;
+    let angle = (tw.item.angle ?? 0) + tw.rot;
+    // Snaps to straight (0°, ±90°, 180°) within ~4°, with a tick when it lands.
+    const straight = Math.round(angle / (Math.PI / 2)) * (Math.PI / 2);
+    const snap = Math.abs(angle - straight) < 0.07;
+    if (snap) angle = straight;
+    if (snap && !tw.snapped) scheduleOnRN(haptic, 'select');
+    if (snap !== tw.snapped) twist.value = { ...tw, snapped: snap };
+    angle = Math.atan2(Math.sin(angle), Math.cos(angle));
+    dragged.value = clampOnWall(brainSV.value, {
+      ...tw.item,
+      size: tw.item.size * tw.scale,
+      angle: Math.abs(angle) < 1e-6 ? 0 : angle,
+    });
+  };
+  const endTwoFingers = () => {
+    'worklet';
+    twoFingers.value = Math.max(0, twoFingers.value - 1);
+    if (twoFingers.value > 0 || !twist.value) return;
+    twist.value = null;
+    const dropped = dragged.value;
+    if (dropped) {
+      // Keep showing it there until the store has it (cleared when `brain` changes).
+      scheduleOnRN(moveItem, dropped);
+      scheduleOnRN(haptic, 'light');
+    }
+  };
+
+  // ---------- Gestures (all callbacks run on the UI thread) ----------
+  const pitchAcc = useSharedValue(0);
+  const dollyStart = useSharedValue(0);
+  const pinching = useSharedValue(false);
+  // Where and when the finger went down (to tell a page swipe from the edge apart).
+  const { width: screenW } = useWindowDimensions();
+  const screenWSV = useSharedValue(screenW);
+  useEffect(() => {
+    screenWSV.value = screenW;
+  }, [screenW, screenWSV]);
+  const down = useSharedValue({ x: 0, y: 0, ax: 0, t: 0 });
+  // Only where there are pages to swipe to (not in the full-screen visit, a modal).
+  const edgeSwipes = !!pager && mode !== 'view';
+
+  const pan = usePanGesture({
+    // The page swipe waits for this drag to fail: in a room, a drag is always for the room.
+    block: pager,
+    // We decide ourselves when the drag is for the room (onTouchesMove): in the feed only a
+    // sideways drag is (up/down scrolls the feed), and a fast swipe from a screen edge is for the
+    // pages. Failing lets the gestures waiting for this one (pages, feed list) take over.
+    manualActivation: true,
+    onTouchesDown: (e) => {
+      if (e.numberOfTouches !== 1) return;
+      const t = e.changedTouches[0];
+      down.value = { x: t.x, y: t.y, ax: t.absoluteX, t: Date.now() };
+    },
+    onTouchesMove: (e) => {
+      if (e.state !== State.BEGAN) return; // already decided
+      if (e.numberOfTouches > 1) {
+        GestureStateManager.activate(e.handlerTag); // two fingers: the room (pinch to walk)
+        return;
+      }
+      const t = e.allTouches[0];
+      const d = down.value;
+      const adx = Math.abs(t.x - d.x);
+      const ady = Math.abs(t.y - d.y);
+      if (feed) {
+        if (ady > 12 && ady >= adx) {
+          GestureStateManager.fail(e.handlerTag); // scrolling the feed
+          return;
+        }
+        if (adx < 6) return;
+      } else if (adx + ady < 2) return;
+      const w = screenWSV.value;
+      const fromEdge = edgeSwipes && !carried.value && (d.ax < PAGE_EDGE || d.ax > w - PAGE_EDGE);
+      if (fromEdge) {
+        if (adx + ady < EDGE_DECIDE) return; // wait a little to see how it moves
+        const speed = adx / Math.max(1, Date.now() - d.t);
+        if (adx > ady && speed > EDGE_SPEED) {
+          GestureStateManager.fail(e.handlerTag); // a quick swipe from the edge: next page
+          return;
         }
       }
-      // Fling momentum.
-      if (!grabbing.current && Math.abs(tg.spin) > 0.0002) {
-        tg.yaw += tg.spin;
-        tg.spin *= 0.94;
-      } else if (!grabbing.current) tg.spin = 0;
-      // Phone tilt, smoothed (the sensor is coarser than the screen refresh).
-      tilt.current = {
-        x: tilt.current.x + (rawTilt.current.x - tilt.current.x) * 0.25,
-        y: tilt.current.y + (rawTilt.current.y - tilt.current.y) * 0.25,
-      };
-      const e = eased.current;
-      const t = (Date.now() - t0.current) / 1000;
-      // Finger on the room: the view sticks to it, no lag. Otherwise ease (fling, buttons, spawn).
-      const k = grabbing.current ? 1 : spawn && t < 1.6 ? 0.045 : 0.2;
-      e.yaw += (tg.yaw - e.yaw) * k;
-      e.pitch += (tg.pitch - e.pitch) * k;
-      e.dolly += (tg.dolly - e.dolly) * k;
-      // Only re-render when something actually moved (or a pop-in is playing): saves battery.
-      const moved =
-        Number.isNaN(last.yaw) ||
-        Math.abs(e.yaw - last.yaw) +
-          Math.abs(e.pitch - last.pitch) +
-          Math.abs(e.dolly - last.dolly) >
-          0.00005 ||
-        Math.abs(tilt.current.x - last.tx) + Math.abs(tilt.current.y - last.ty) > 0.0005;
-      if (moved || t - lastBorn.current < 0.7) {
-        last = {
-          yaw: e.yaw,
-          pitch: e.pitch,
-          dolly: e.dolly,
-          tx: tilt.current.x,
-          ty: tilt.current.y,
-        };
-        setFrame({ cam: cameraFor(e, tilt.current, brainRef.current), t });
+      GestureStateManager.activate(e.handlerTag);
+    },
+    onBegin: (e) => {
+      // Touching the room stops a spin right away, like catching a list.
+      cancelAnimation(cam.yaw);
+      fingerX.value = e.x;
+      fingerY.value = e.y;
+      carried.value = null;
+      // Carry the selected image only if the finger starts on it.
+      const sel = selSV.value;
+      if (edit && sel) {
+        const hit = pickAt(e.x, e.y);
+        if (hit && hit.id === sel) {
+          const w = screenToWall(brainSV.value, vSV.value, currentCamera(), e.x, e.y);
+          if (w)
+            carried.value = {
+              item: hit,
+              du: w.wall === hit.wall ? hit.u - w.u : 0,
+              dv: hit.v - w.v,
+            };
+        }
       }
-      id = requestAnimationFrame(tick);
-    };
-    id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
-  }, [live, target, spawn, width]);
-
-  // Tilt the phone = the camera shifts a little sideways/up: you feel the depth of the room.
-  useEffect(() => {
-    if (!live) return;
-    let sub: { remove: () => void } | null = null;
-    let base: number | null = null;
-    let cancelled = false;
-    DeviceMotion.isAvailableAsync()
-      .then((ok) => {
-        if (!ok || cancelled) return;
-        if (Platform.OS !== 'web') DeviceMotion.setUpdateInterval(16);
-        sub = DeviceMotion.addListener(({ rotation }) => {
-          if (!rotation) return;
-          if (base === null) base = rotation.beta;
-          rawTilt.current = {
-            x: clamp(rotation.gamma, -0.6, 0.6) * 1.1,
-            y: clamp(rotation.beta - base, -0.4, 0.4) * 0.6,
-          };
+    },
+    onActivate: () => {
+      cancelAnimation(cam.pitch);
+      pitchAcc.value = cam.pitch.value;
+      if (carried.value) scheduleOnRN(haptic, 'select');
+    },
+    onUpdate: (e) => {
+      fingerX.value = e.x;
+      fingerY.value = e.y;
+      if (carried.value) {
+        carry();
+        return;
+      }
+      if (twist.value) return; // two fingers on the image: the twist drives it
+      if (pinching.value || e.numberOfPointers > 1) return; // two fingers = walking
+      // Content follows the finger, 1:1, no smoothing: zero lag.
+      const f = vSV.value.f;
+      cam.yaw.value -= e.changeX / f;
+      if (!feed) {
+        pitchAcc.value += e.changeY / f;
+        cam.pitch.value = rubberBand(pitchAcc.value, PITCH_MIN, PITCH_MAX, 0.18);
+      }
+    },
+    onDeactivate: (e) => {
+      if (carried.value || twist.value) return; // dropped in onFinalize / endTwoFingers
+      const p = cam.pitch.value;
+      if (p > PITCH_MAX || p < PITCH_MIN)
+        cam.pitch.value = withSpring(clamp(p, PITCH_MIN, PITCH_MAX), SETTLE);
+      // Fling: keep spinning with the finger's real speed, then slow down.
+      if (!e.canceled && Math.abs(e.velocityX) > 250)
+        cam.yaw.value = withDecay({
+          velocity: -e.velocityX / vSV.value.f,
+          deceleration: DECELERATION,
         });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      sub?.remove();
-      rawTilt.current = { x: 0, y: 0 };
-    };
-  }, [live]);
+    },
+    onFinalize: (e) => {
+      if (!carried.value) return;
+      carried.value = null;
+      const dropped = dragged.value;
+      if (e.canceled || !dropped) dragged.value = null;
+      else {
+        // Keep showing it there until the store has it (cleared when `brain` changes).
+        scheduleOnRN(moveItem, dropped);
+        scheduleOnRN(haptic, 'light');
+      }
+    },
+  });
 
-  // Pop-in animation for images added while this view is open.
-  const seen = useRef<Map<string, number> | null>(null);
-  if (!seen.current) seen.current = new Map(brain.items.map((i) => [i.id, -10]));
-  for (const it of brain.items)
-    if (!seen.current.has(it.id)) {
-      // Real clock, not frame.t: the frame clock only advances when the camera moves, so a new
-      // image could stay a dot until you turned around (no tilt sensor on the web).
-      const now = (Date.now() - t0.current) / 1000;
-      seen.current.set(it.id, now);
-      lastBorn.current = now;
-    }
+  // Pinch to walk forward / back (never through the walls; a little give at the limits).
+  const pinch = usePinchGesture({
+    enabled: !feed,
+    block: pager,
+    onBegin: () => {
+      twoFingers.value += 1;
+    },
+    onActivate: (e) => {
+      if (startTwist(e.focalX, e.focalY)) return;
+      cancelAnimation(cam.dolly);
+      const lim = walkLimit(brainSV.value);
+      dollyStart.value = clamp(cam.dolly.value, -lim, lim);
+      pinching.value = true;
+    },
+    onUpdate: (e) => {
+      const tw = twist.value;
+      if (tw) {
+        twist.value = { ...tw, scale: e.scale };
+        applyTwist();
+        return;
+      }
+      if (!pinching.value) return;
+      const lim = walkLimit(brainSV.value);
+      cam.dolly.value = rubberBand(
+        dollyStart.value + Math.log(Math.max(e.scale, 0.01)) * PINCH_WALK,
+        -lim,
+        lim,
+        0.5
+      );
+    },
+    onFinalize: () => {
+      endTwoFingers();
+      if (!pinching.value) return;
+      pinching.value = false;
+      const lim = walkLimit(brainSV.value);
+      const d = cam.dolly.value;
+      if (d > lim || d < -lim) cam.dolly.value = withSpring(clamp(d, -lim, lim), SETTLE);
+    },
+  });
 
-  const { cam, t } = frame;
+  const rotation = useRotationGesture({
+    enabled: edit,
+    block: pager,
+    onBegin: () => {
+      twoFingers.value += 1;
+    },
+    onActivate: (e) => {
+      startTwist(e.anchorX, e.anchorY);
+    },
+    onUpdate: (e) => {
+      const tw = twist.value;
+      if (!tw) return;
+      twist.value = { ...tw, rot: e.rotation };
+      applyTwist();
+    },
+    onFinalize: endTwoFingers,
+  });
 
-  type Drawn = { item: Item; quad: { x: number; y: number }[] | null; matrix: number[] | null };
+  const tapGesture = useTapGesture({
+    maxDistance: 10,
+    onActivate: (e) => {
+      if (feed) scheduleOnRN(press);
+      else if (edit) {
+        const hit = pickAt(e.x, e.y);
+        if (hit) scheduleOnRN(haptic, 'select');
+        scheduleOnRN(select, hit ? hit.id : null);
+      }
+    },
+  });
 
-  // Drawn in the order the images were stuck on the walls: the latest one is on top. From inside
-  // a box no wall can hide another, so this order is always right (no depth sorting needed).
-  // Images out of view stay mounted but hidden: turning around never reloads them.
-  const drawn = useMemo(
-    () =>
-      brain.items.map<Drawn>((raw) => {
-        const it = dragged && raw.id === dragged.id ? dragged : raw;
-        const born = seen.current!.get(it.id) ?? -10;
-        const grow = clamp((t - born) / 0.55, 0, 1);
-        const s = grow >= 1 ? 1 : Math.max(0.01, easeOutBack(grow));
-        const pts = itemCorners(brain, it, s).map((c) => project(v, cam, c[0], c[1], c[2]));
-        const quad = pts.every((p) => p) ? pts.map((p) => ({ x: p!.x, y: p!.y })) : null;
-        const xs = quad?.map((q) => q.x) ?? [];
-        const onScreen = quad && !(Math.max(...xs) < -20 || Math.min(...xs) > v.w + 20);
-        const matrix = onScreen ? quadMatrix(quad, BASE_W, BASE_W / itemRatio(it)) : null;
-        return { item: it, quad: matrix ? quad : null, matrix };
-      }),
-    [brain, dragged, v, cam, t]
+  const gesture = useSimultaneousGestures(pan, pinch, rotation, tapGesture);
+
+  // ---------- Drawing ----------
+  // Only the room size matters to place an image: keep the posters' input small and stable.
+  const room = useMemo<Brain>(() => ({ size: brain.size, items: [] }), [brain.size]);
+  // Images added while this view is open pop in with a bounce.
+  const initialIds = useRef<Set<string> | null>(null);
+  if (!initialIds.current) initialIds.current = new Set(brain.items.map((i) => i.id));
+  const born = useMemo(
+    () => new Set(brain.items.filter((i) => !initialIds.current!.has(i.id)).map((i) => i.id)),
+    [brain.items]
   );
 
   // Fetch every image of the room as soon as it opens, not when you turn to face it.
@@ -287,228 +574,24 @@ export function BrainView({
     if (uris) prefetchImages(uris.split('\n'));
   }, [uris]);
 
-  const live2 = useRef({ brain, mode, selectedId, onSelect, onMoveItem, onPress, drawn, v });
-  live2.current = { brain, mode, selectedId, onSelect, onMoveItem, onPress, drawn, v };
-
-  /** Front-most image under the finger (the last stuck one wins). */
-  const pick = (x: number, y: number) => {
-    const ds = live2.current.drawn;
-    for (let i = ds.length - 1; i >= 0; i--) {
-      const q = ds[i].quad;
-      if (q && inQuad(q, x, y)) return ds[i];
-    }
-    return null;
-  };
-
-  const feed = mode === 'feed';
-  const endTouch = () => {
-    grabbing.current = false;
-    const tc = touch.current;
-    if (tc.kind === 'item') {
-      if (draggedRef.current) live2.current.onMoveItem?.(draggedRef.current);
-      draggedRef.current = null;
-      setDragged(null);
-      tc.kind = 'look';
-      tc.item = null;
-    }
-    // After a twist, lifting the fingers must not fling the camera.
-    if (tc.kind === 'twist') tc.kind = 'look';
-  };
-
-  const pan = usePanGesture({
-    runOnJS: true,
-    disableReanimated: true,
-    // The page swipe waits for this drag to fail: in a room, a drag is always for the room.
-    block: pager,
-    // In the feed, only a sideways drag is for the room; up/down scrolls the feed.
-    activeOffsetX: feed ? [-6, 6] : undefined,
-    failOffsetY: feed ? [-12, 12] : undefined,
-    minDistance: feed ? undefined : 2,
-    // Full-screen room: a thin strip on each side still swipes to the next page.
-    hitSlop: mode === 'edit' ? { left: -PAGE_EDGE, right: -PAGE_EDGE } : undefined,
-    onBegin: (e) => {
-      const tg = target.current!;
-      const { brain: b, selectedId: sel, mode: m } = live2.current;
-      const tc = touch.current;
-      tc.kind = 'look';
-      tc.item = null;
-      tc.yaw = tg.yaw;
-      tc.pitch = tg.pitch;
-      tc.dolly = tg.dolly;
-      tc.x = e.x;
-      tc.y = e.y;
-      // Carry the selected image only if the finger starts on it.
-      if (m === 'edit' && sel) {
-        const hit = pick(e.x, e.y);
-        if (hit && hit.item.id === sel) {
-          const item = b.items.find((i) => i.id === sel) ?? null;
-          const w = item && screenToWall(b, v, cameraFor(tg, tilt.current, b), e.x, e.y);
-          if (item && w) {
-            tc.kind = 'item';
-            tc.item = item;
-            tc.du = w.wall === item.wall ? item.u - w.u : 0;
-            tc.dv = item.v - w.v;
-          }
-        }
-      }
-    },
-    onActivate: () => {
-      grabbing.current = true;
-      target.current!.spin = 0;
-      if (touch.current.kind === 'item') tap('select');
-    },
-    onUpdate: (e) => {
-      const tc = touch.current;
-      tc.x = e.x;
-      tc.y = e.y;
-      // Two fingers on the image: the twist / pinch drives it, the camera stays put.
-      if (twist.current.on || tc.kind === 'twist') return;
-      if (tc.kind === 'item') {
-        carry();
-        return;
-      }
-      // Content follows the finger, 1:1.
-      const tg = target.current!;
-      const f = live2.current.v.f;
-      tg.yaw = tc.yaw - e.translationX / f;
-      if (!feed) tg.pitch = clamp(tc.pitch + e.translationY / f, PITCH_MIN, PITCH_MAX);
-    },
-    onDeactivate: (e) => {
-      // Fling to keep spinning (velocity is in points per second; spin is per frame).
-      if (touch.current.kind === 'look' && Math.abs(e.velocityX) > 250)
-        target.current!.spin = -e.velocityX / 60 / live2.current.v.f;
-    },
-    onFinalize: endTouch,
-  });
-
-  /**
-   * Two fingers on the selected image: twist to tilt it, pinch to resize it (like a sticker).
-   * Two fingers anywhere else: pinch walks forward / back.
-   */
-  const startTwist = (x: number, y: number) => {
-    const tw = twist.current;
-    if (tw.on) return true;
-    const { mode: m, selectedId: sel, brain: b } = live2.current;
-    if (m !== 'edit' || !sel) return false;
-    const hit = pick(x, y);
-    if (!hit || hit.item.id !== sel) return false;
-    // Take over from a one-finger carry if there was one.
-    const base = draggedRef.current ?? b.items.find((i) => i.id === sel) ?? null;
-    if (!base) return false;
-    touch.current.kind = 'twist';
-    touch.current.item = null;
-    Object.assign(tw, { on: true, item: base, scale: 1, rot: 0, snapped: true });
-    tap('select');
-    return true;
-  };
-  const applyTwist = () => {
-    const tw = twist.current;
-    if (!tw.on || !tw.item) return;
-    let angle = (tw.item.angle ?? 0) + tw.rot;
-    // Snaps to straight (0°, ±90°, 180°) within ~4°, with a tick when it lands.
-    const straight = Math.round(angle / (Math.PI / 2)) * (Math.PI / 2);
-    const snap = Math.abs(angle - straight) < 0.07;
-    if (snap) angle = straight;
-    if (snap && !tw.snapped) tap('select');
-    tw.snapped = snap;
-    angle = Math.atan2(Math.sin(angle), Math.cos(angle));
-    const next = clampOnWall(brainRef.current, {
-      ...tw.item,
-      size: tw.item.size * tw.scale,
-      angle: Math.abs(angle) < 1e-6 ? 0 : angle,
-    });
-    draggedRef.current = next;
-    setDragged(next);
-  };
-  const beginTwoFingers = () => {
-    twist.current.live++;
-  };
-  const endTwist = () => {
-    const tw = twist.current;
-    tw.live = Math.max(0, tw.live - 1);
-    if (!tw.on || tw.live > 0) return;
-    tw.on = false;
-    tw.item = null;
-    if (draggedRef.current) live2.current.onMoveItem?.(draggedRef.current);
-    draggedRef.current = null;
-    setDragged(null);
-  };
-
-  const pinch = usePinchGesture({
-    runOnJS: true,
-    disableReanimated: true,
-    enabled: !feed,
-    block: pager,
-    onBegin: () => {
-      touch.current.dolly = target.current!.dolly;
-      beginTwoFingers();
-    },
-    onActivate: (e) => {
-      startTwist(e.focalX, e.focalY);
-    },
-    onUpdate: (e) => {
-      if (twist.current.on) {
-        twist.current.scale = e.scale;
-        applyTwist();
-        return;
-      }
-      const lim = walkLimit(live2.current.brain);
-      target.current!.dolly = clamp(touch.current.dolly + Math.log(e.scale) * 3, -lim, lim);
-    },
-    onFinalize: endTwist,
-  });
-
-  const rotation = useRotationGesture({
-    runOnJS: true,
-    disableReanimated: true,
-    enabled: mode === 'edit',
-    block: pager,
-    onBegin: beginTwoFingers,
-    onActivate: (e) => {
-      startTwist(e.anchorX, e.anchorY);
-    },
-    onUpdate: (e) => {
-      if (!twist.current.on) return;
-      twist.current.rot = e.rotation;
-      applyTwist();
-    },
-    onFinalize: endTwist,
-  });
-
-  const tapGesture = useTapGesture({
-    runOnJS: true,
-    disableReanimated: true,
-    maxDistance: 10,
-    onActivate: (e) => {
-      const l = live2.current;
-      if (l.mode === 'feed') l.onPress?.();
-      else if (l.mode === 'edit') {
-        const hit = pick(e.x, e.y);
-        if (hit) tap('select');
-        l.onSelect?.(hit ? hit.item.id : null);
-      }
-    },
-  });
-
-  const gesture = useSimultaneousGestures(pan, pinch, rotation, tapGesture);
-
   return (
     <GestureDetector gesture={gesture}>
       <View style={[{ width, height, overflow: 'hidden', backgroundColor: '#FFFFFF' }, style]}>
-        <RoomBackdrop v={v} cam={cam} brain={brain} />
-        {/* One keyed list, in stuck order: moving in or out of view never remounts an image. */}
-        {drawn.map(({ item, matrix }) => (
-          <View
-            key={item.id}
-            pointerEvents="none"
-            style={[
-              styles.poster,
-              { width: BASE_W, height: BASE_W / itemRatio(item) },
-              matrix ? { transform: [warp(matrix)] } : styles.hidden,
-            ]}
-          >
-            <Poster item={item} selected={!!matrix && item.id === selectedId} />
-          </View>
+        {live && !reduceMotion && <TiltDriver tilt={tilt} />}
+        <RoomBackdrop v={v} cam={drawn} brain={brain} />
+        {/* Drawn in the order the images were stuck: the latest one is on top. From inside a box no
+            wall can hide another, so this order is always right (no depth sorting needed). */}
+        {brain.items.map((it) => (
+          <Poster
+            key={it.id}
+            item={it}
+            room={room}
+            v={v}
+            cam={drawn}
+            dragged={dragged}
+            selected={it.id === selectedId}
+            born={born.has(it.id)}
+          />
         ))}
       </View>
     </GestureDetector>
@@ -517,5 +600,4 @@ export function BrainView({
 
 const styles = StyleSheet.create({
   poster: { position: 'absolute', left: 0, top: 0, transformOrigin: [0, 0, 0] },
-  hidden: { opacity: 0 },
 });
