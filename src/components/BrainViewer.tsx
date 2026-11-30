@@ -2,12 +2,14 @@ import React, { useRef } from 'react';
 import { Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { CameraTarget, clamp, newTarget, walkLimit } from '../scene';
 import { Glass, GlassIcon } from './Glass';
-import { colors, label } from '../theme';
+import { Palette, label } from '../theme';
+import { useStyles } from '../ThemeContext';
 import { Person } from '../types';
 import { BrainView } from './BrainView';
 
 /** Full screen visit of someone's brain: look around 360°, tilt the phone, pinch or +/− to walk in. */
 export function BrainViewer({ person, onClose }: { person: Person | null; onClose: () => void }) {
+  const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const cam = useRef<CameraTarget>(newTarget());
   if (!person) return null;
@@ -42,19 +44,20 @@ export function BrainViewer({ person, onClose }: { person: Person | null; onClos
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F2F2F0' },
-  top: {
-    position: 'absolute',
-    top: 54,
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  who: { paddingHorizontal: 16, paddingVertical: 9 },
-  name: { fontSize: 17, fontWeight: '700', color: colors.ink },
-  place: { ...label, marginTop: 2 },
-  zoom: { position: 'absolute', bottom: 44, alignSelf: 'center', flexDirection: 'row', gap: 12 },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: '#F2F2F0' },
+    top: {
+      position: 'absolute',
+      top: 54,
+      left: 16,
+      right: 16,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    who: { paddingHorizontal: 16, paddingVertical: 9 },
+    name: { fontSize: 17, fontWeight: '700', color: c.ink },
+    place: { ...label, marginTop: 2 },
+    zoom: { position: 'absolute', bottom: 44, alignSelf: 'center', flexDirection: 'row', gap: 12 },
+  });

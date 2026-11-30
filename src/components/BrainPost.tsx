@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useRef, useState } from 'react';
 import { Animated, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { formatAgo, formatCount, useSocial } from '../social';
-import { accent, colors, label, radius } from '../theme';
+import { Palette, accent, label, radius } from '../theme';
+import { useStyles, useTheme } from '../ThemeContext';
 import { Person } from '../types';
 import { BrainView } from './BrainView';
 import { tap } from './Glass';
@@ -32,6 +33,8 @@ export function BrainPost({
   active?: boolean;
   onOpen?: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const social = useSocial();
   const liked = social.isLiked(person.id);
   const saved = social.isSaved(person.id);
@@ -159,7 +162,7 @@ export function BrainPost({
 function Action({
   icon,
   label: a11y,
-  color = colors.ink,
+  color,
   pop,
   onPress,
 }: {
@@ -169,6 +172,8 @@ function Action({
   pop?: boolean;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const s = useRef(new Animated.Value(1)).current;
   return (
     <Pressable
@@ -196,69 +201,71 @@ function Action({
       style={styles.action}
     >
       <Animated.View style={{ transform: [{ scale: s }] }}>
-        <Ionicons name={icon} size={26} color={color} />
+        <Ionicons name={icon} size={26} color={color ?? colors.ink} />
       </Animated.View>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  meta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingBottom: 10,
-  },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(20,30,60,0.12)',
-  },
-  initial: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  live: {
-    position: 'absolute',
-    right: -1,
-    bottom: -1,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: accent,
-    borderWidth: 2,
-    borderColor: colors.feed,
-  },
-  name: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  place: { ...label, marginTop: 2 },
-  room: { overflow: 'hidden', backgroundColor: '#F2F2F0' },
-  roomRounded: {
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(20,30,60,0.12)',
-  },
-  badge: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.78)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(20,30,60,0.12)',
-  },
-  badgeText: { ...label, fontSize: 9.5, color: colors.ink },
-  body: { paddingHorizontal: 14, paddingTop: 6, gap: 5 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginLeft: -2 },
-  action: { paddingVertical: 4 },
-  ago: { fontSize: 13, color: colors.muted },
-  likes: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  caption: { fontSize: 14, lineHeight: 19, color: colors.ink },
-  bold: { fontWeight: '700' },
-  comment: { fontSize: 14, lineHeight: 19, color: colors.ink },
-  muted: { fontSize: 14, color: colors.muted },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    meta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      paddingBottom: 10,
+    },
+    avatar: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: c.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+    },
+    initial: { fontSize: 14, fontWeight: '700', color: c.ink },
+    live: {
+      position: 'absolute',
+      right: -1,
+      bottom: -1,
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: accent,
+      borderWidth: 2,
+      borderColor: c.feed,
+    },
+    name: { fontSize: 15, fontWeight: '600', color: c.ink },
+    place: { ...label, marginTop: 2 },
+    room: { overflow: 'hidden', backgroundColor: '#F2F2F0' },
+    roomRounded: {
+      borderRadius: radius.lg,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+    },
+    badge: {
+      position: 'absolute',
+      top: 12,
+      right: 12,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: 'rgba(255,255,255,0.78)',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'rgba(20,30,60,0.12)',
+    },
+    // Sits on the (always white) room: always dark text.
+    badgeText: { ...label, fontSize: 9.5, color: '#111111' },
+    body: { paddingHorizontal: 14, paddingTop: 6, gap: 5 },
+    actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginLeft: -2 },
+    action: { paddingVertical: 4 },
+    ago: { fontSize: 13, color: c.muted },
+    likes: { fontSize: 14, fontWeight: '700', color: c.ink },
+    caption: { fontSize: 14, lineHeight: 19, color: c.ink },
+    bold: { fontWeight: '700' },
+    comment: { fontSize: 14, lineHeight: 19, color: c.ink },
+    muted: { fontSize: 14, color: c.muted },
+  });

@@ -12,12 +12,15 @@ import {
   View,
 } from 'react-native';
 import { ME, useSocial } from '../social';
-import { colors, label, radius } from '../theme';
+import { Palette, label, radius } from '../theme';
+import { useStyles, useTheme } from '../ThemeContext';
 import { Person } from '../types';
 import { tap } from './Glass';
 
 /** Bottom sheet with every comment of a brain and a field to write one (when allowed). */
 export function CommentsSheet({ person, onClose }: { person: Person | null; onClose: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const social = useSocial();
   const [text, setText] = useState('');
   if (!person) return null;
@@ -106,59 +109,60 @@ export function CommentsSheet({ person, onClose }: { person: Person | null; onCl
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
-  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    paddingTop: 10,
-    paddingBottom: 30,
-    maxHeight: '75%',
-    minHeight: '45%',
-  },
-  grip: {
-    width: 36,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.line,
-    alignSelf: 'center',
-  },
-  title: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.ink,
-    textAlign: 'center',
-    marginVertical: 12,
-  },
-  list: { flexGrow: 0 },
-  row: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  avatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.feed,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  initial: { fontSize: 12, fontWeight: '700', color: colors.ink },
-  comment: { flex: 1, fontSize: 14, lineHeight: 19, color: colors.ink, paddingTop: 5 },
-  bold: { fontWeight: '700' },
-  empty: { fontSize: 14, color: colors.muted, textAlign: 'center', marginTop: 24 },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 14,
-    marginTop: 6,
-    paddingLeft: 16,
-    paddingRight: 4,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(20,30,60,0.18)',
-  },
-  input: { flex: 1, fontSize: 15, color: colors.ink, paddingVertical: 8 },
-  locked: { textAlign: 'center', marginTop: 10 },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    backdrop: { ...StyleSheet.absoluteFill, backgroundColor: c.overlay },
+    sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+    sheet: {
+      backgroundColor: c.surface,
+      borderTopLeftRadius: radius.xl,
+      borderTopRightRadius: radius.xl,
+      paddingTop: 10,
+      paddingBottom: 30,
+      maxHeight: '75%',
+      minHeight: '45%',
+    },
+    grip: {
+      width: 36,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: c.line,
+      alignSelf: 'center',
+    },
+    title: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: c.ink,
+      textAlign: 'center',
+      marginVertical: 12,
+    },
+    list: { flexGrow: 0 },
+    row: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+    avatar: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: c.feed,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    initial: { fontSize: 12, fontWeight: '700', color: c.ink },
+    comment: { flex: 1, fontSize: 14, lineHeight: 19, color: c.ink, paddingTop: 5 },
+    bold: { fontWeight: '700' },
+    empty: { fontSize: 14, color: c.muted, textAlign: 'center', marginTop: 24 },
+    inputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginHorizontal: 14,
+      marginTop: 6,
+      paddingLeft: 16,
+      paddingRight: 4,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+    },
+    input: { flex: 1, fontSize: 15, color: c.ink, paddingVertical: 8 },
+    locked: { textAlign: 'center', marginTop: 10 },
+  });

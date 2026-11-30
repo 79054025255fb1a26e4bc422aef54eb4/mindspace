@@ -13,9 +13,10 @@ import {
   toFrame,
   toImage,
 } from '../crop';
-import { colors, label, type } from '../theme';
+import { caption, Palette, label } from '../theme';
+import { useStyles, useTheme } from '../ThemeContext';
 import { Crop, FULL_CROP, Item, itemRatio, Stroke } from '../types';
-import { GlassButton, PrimaryButton, tap } from './Glass';
+import { GlassButton, PillFill, PrimaryButton, tap } from './Glass';
 import { PosterImage } from './Poster';
 import { Slider } from './Slider';
 
@@ -34,6 +35,8 @@ export function ImageEditor({
   onClose: () => void;
   onSave: (item: Item) => void;
 }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
   const [draft, setDraft] = useState<Item | null>(item);
   const [tool, setTool] = useState<Tool>('crop');
   const [stage, setStage] = useState<Size>({ w: 0, h: 0 });
@@ -54,10 +57,7 @@ export function ImageEditor({
   return (
     <Modal visible={!!item} animationType="fade" onRequestClose={onClose}>
       <View style={styles.screen}>
-        <LinearGradient
-          colors={['#FFFFFF', '#F1F2F6', '#E9ECF5']}
-          style={StyleSheet.absoluteFill}
-        />
+        <LinearGradient colors={colors.editorBg} style={StyleSheet.absoluteFill} />
         <View style={styles.top}>
           <GlassButton label="Annuler" onPress={onClose} />
           <Text style={label}>Retouche</Text>
@@ -100,7 +100,7 @@ export function ImageEditor({
             ))}
         </View>
 
-        <Text style={[type.caption, styles.hint]}>
+        <Text style={[caption, styles.hint]}>
           {tool === 'crop'
             ? 'Tire les encoches pour recadrer · glisse le cadre pour le déplacer'
             : brushMode === 'erase'
@@ -165,6 +165,7 @@ function Segment<T extends string>({
   onChange: (v: T) => void;
   small?: boolean;
 }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.segment}>
       {options.map((o) => (
@@ -175,12 +176,7 @@ function Segment<T extends string>({
           accessibilityState={{ selected: value === o.key }}
           style={[styles.segTab, small && styles.segTabSmall]}
         >
-          {value === o.key && (
-            <LinearGradient
-              colors={['#3A3D45', '#16171B', '#0B0B0D']}
-              style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
-            />
-          )}
+          {value === o.key && <PillFill />}
           <Text style={[styles.segText, value === o.key && styles.segTextOn]}>{o.label}</Text>
         </Pressable>
       ))}
@@ -218,6 +214,8 @@ function CropStage({
   stage: Size;
   onChange: (c: Crop) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const { imgW, imgH } = item;
   const k = Math.min((stage.w - 2 * PAD) / imgW, (stage.h - 2 * PAD) / imgH);
   const dw = imgW * k;
@@ -467,6 +465,7 @@ function EraseStage({
   onBegin: (s: Stroke) => void;
   onUpdate: (s: Stroke) => void;
 }) {
+  const styles = useStyles(makeStyles);
   const r = itemRatio(item);
   const dw = Math.min(stage.w - 48, (stage.h - 48) * r);
   const dh = dw / r;
@@ -567,61 +566,62 @@ function EraseStage({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F1F2F6', paddingTop: 60, paddingBottom: 36 },
-  top: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-  },
-  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', marginHorizontal: 8 },
-  hint: { textAlign: 'center', marginTop: 4, paddingHorizontal: 24 },
-  credit: { textAlign: 'center', marginTop: 6, paddingHorizontal: 24 },
-  controls: { alignItems: 'center', gap: 12, marginTop: 14, paddingHorizontal: 16 },
-  row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' },
-  slider: { alignSelf: 'stretch', maxWidth: 420, width: '100%', marginHorizontal: 'auto' },
-  segment: {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    marginTop: 14,
-    padding: 3,
-    borderRadius: 999,
-    backgroundColor: 'rgba(20,30,60,0.07)',
-  },
-  segTab: { paddingHorizontal: 20, paddingVertical: 9, borderRadius: 999, overflow: 'hidden' },
-  segTabSmall: { paddingHorizontal: 16, paddingVertical: 7 },
-  segText: { fontSize: 14, fontWeight: '600', color: '#5A606B' },
-  segTextOn: { color: '#fff' },
-  rotate: {
-    position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-  },
-  angle: {
-    position: 'absolute',
-    width: 52,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: 'rgba(12,14,22,0.75)',
-    alignItems: 'center',
-  },
-  angleText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  eraseEdge: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(20,30,60,0.25)' },
-  cursor: {
-    position: 'absolute',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(91,124,255,0.18)',
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 2,
-    shadowOffset: { width: 0, height: 0 },
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: c.bg, paddingTop: 60, paddingBottom: 36 },
+    top: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+    },
+    stage: { flex: 1, alignItems: 'center', justifyContent: 'center', marginHorizontal: 8 },
+    hint: { textAlign: 'center', marginTop: 4, paddingHorizontal: 24 },
+    credit: { textAlign: 'center', marginTop: 6, paddingHorizontal: 24 },
+    controls: { alignItems: 'center', gap: 12, marginTop: 14, paddingHorizontal: 16 },
+    row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' },
+    slider: { alignSelf: 'stretch', maxWidth: 420, width: '100%', marginHorizontal: 'auto' },
+    segment: {
+      flexDirection: 'row',
+      alignSelf: 'center',
+      marginTop: 14,
+      padding: 3,
+      borderRadius: 999,
+      backgroundColor: c.field,
+    },
+    segTab: { paddingHorizontal: 20, paddingVertical: 9, borderRadius: 999, overflow: 'hidden' },
+    segTabSmall: { paddingHorizontal: 16, paddingVertical: 7 },
+    segText: { fontSize: 14, fontWeight: '600', color: c.soft },
+    segTextOn: { color: c.primaryText },
+    rotate: {
+      position: 'absolute',
+      borderRadius: 999,
+      backgroundColor: '#FFFFFF',
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000',
+      shadowOpacity: 0.3,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 1 },
+    },
+    angle: {
+      position: 'absolute',
+      width: 52,
+      paddingVertical: 3,
+      borderRadius: 999,
+      backgroundColor: 'rgba(12,14,22,0.75)',
+      alignItems: 'center',
+    },
+    angleText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+    eraseEdge: { borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+    cursor: {
+      position: 'absolute',
+      borderWidth: 1.5,
+      borderColor: '#FFFFFF',
+      backgroundColor: 'rgba(91,124,255,0.18)',
+      shadowColor: '#000',
+      shadowOpacity: 0.4,
+      shadowRadius: 2,
+      shadowOffset: { width: 0, height: 0 },
+    },
+  });

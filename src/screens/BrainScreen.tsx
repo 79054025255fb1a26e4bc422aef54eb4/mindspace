@@ -14,7 +14,8 @@ import { ImageEditor } from '../components/ImageEditor';
 import { Slider } from '../components/Slider';
 import { CameraTarget, clamp, clampOnWall, EYE, newTarget, wallHit } from '../scene';
 import { PagerContext, uid, useBrain } from '../store';
-import { accent, colors, label } from '../theme';
+import { Palette, accent, label } from '../theme';
+import { useStyles } from '../ThemeContext';
 import { FULL_CROP, Item, roomDims, roomSizes } from '../types';
 import { ImageTray } from '../components/ImageTray';
 import { layerInfo } from '../layers';
@@ -23,6 +24,7 @@ import { Picked } from '../photos';
 const BRAIN_PAGE = 2;
 /** Right screen: your own brain, a white room you stand in and look around 360°. */
 export function BrainScreen() {
+  const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const { page } = useContext(PagerContext);
   const { brain, setSize, addItem, updateItem, removeItem, moveLayer } = useBrain();
@@ -261,54 +263,55 @@ export function BrainScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F2F2F0' },
-  header: {
-    position: 'absolute',
-    top: 108,
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  titleCard: { paddingHorizontal: 16, paddingVertical: 10, gap: 3 },
-  title: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5, color: colors.ink },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: accent },
-  welcome: { position: 'absolute', top: '40%', alignSelf: 'center' },
-  welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
-  welcomeText: { fontSize: 17, fontWeight: '700', color: colors.ink, letterSpacing: -0.3 },
-  bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
-  card: {
-    alignSelf: 'stretch',
-    maxWidth: 520,
-    width: '100%',
-    marginHorizontal: 'auto',
-    padding: 16,
-    gap: 8,
-  },
-  hint: { fontSize: 13, color: colors.muted, textAlign: 'center', marginBottom: 2 },
-  row: {
-    flexDirection: 'row',
-    gap: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-  },
-  sizeRow: { flexDirection: 'row', gap: 6, padding: 6 },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.ink,
-    letterSpacing: -0.3,
-    marginTop: 6,
-  },
-  emptyText: {
-    fontSize: 14,
-    color: colors.muted,
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 20,
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: '#F2F2F0' },
+    header: {
+      position: 'absolute',
+      top: 108,
+      left: 16,
+      right: 16,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    titleCard: { paddingHorizontal: 16, paddingVertical: 10, gap: 3 },
+    title: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5, color: c.ink },
+    metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: accent },
+    welcome: { position: 'absolute', top: '40%', alignSelf: 'center' },
+    welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
+    welcomeText: { fontSize: 17, fontWeight: '700', color: c.ink, letterSpacing: -0.3 },
+    bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
+    card: {
+      alignSelf: 'stretch',
+      maxWidth: 520,
+      width: '100%',
+      marginHorizontal: 'auto',
+      padding: 16,
+      gap: 8,
+    },
+    hint: { fontSize: 13, color: c.muted, textAlign: 'center', marginBottom: 2 },
+    row: {
+      flexDirection: 'row',
+      gap: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+    },
+    sizeRow: { flexDirection: 'row', gap: 6, padding: 6 },
+    emptyTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: c.ink,
+      letterSpacing: -0.3,
+      marginTop: 6,
+    },
+    emptyText: {
+      fontSize: 14,
+      color: c.muted,
+      textAlign: 'center',
+      marginTop: 6,
+      lineHeight: 20,
+    },
+  });

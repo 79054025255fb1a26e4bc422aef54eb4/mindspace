@@ -5,7 +5,8 @@ import { BrainViewer } from '../components/BrainViewer';
 import { people } from '../data/mock';
 import { prefetchImages } from '../images';
 import { PagerContext } from '../store';
-import { colors } from '../theme';
+import { Palette } from '../theme';
+import { useStyles } from '../ThemeContext';
 import { Person } from '../types';
 
 /** How many posts below the screen get their images downloaded in advance. */
@@ -19,6 +20,7 @@ const prefetchPosts = (from: number, count: number) =>
  * Later: a switch at the top for "cerveaux" / "images" / "images découpées".
  */
 export function FeedScreen() {
+  const styles = useStyles(makeStyles);
   const { width } = useWindowDimensions();
   const [visible, setVisible] = useState<Set<string>>(new Set([people[0].id]));
   const [open, setOpen] = useState<Person | null>(null);
@@ -61,7 +63,8 @@ export function FeedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.feed },
-  card: { marginBottom: 28 },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: c.feed },
+    card: { marginBottom: 28 },
+  });

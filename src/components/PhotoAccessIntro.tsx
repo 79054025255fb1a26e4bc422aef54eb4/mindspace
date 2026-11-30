@@ -3,7 +3,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getPhotoAccess, requestPhotoAccess } from '../photos';
-import { accent, colors, label } from '../theme';
+import { Palette, accent, label } from '../theme';
+import { useStyles, useTheme } from '../ThemeContext';
 import { PrimaryButton } from './Glass';
 
 const SEEN = 'mindspace.intro.photos.v1';
@@ -13,6 +14,8 @@ const SEEN = 'mindspace.intro.photos.v1';
  * "Plus tard" is always possible (stores require it): the drawer can ask again later.
  */
 export function PhotoAccessIntro() {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -74,61 +77,62 @@ export function PhotoAccessIntro() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-  },
-  art: {
-    width: 220,
-    height: 130,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    marginBottom: 28,
-  },
-  frame: {
-    width: 44,
-    height: 58,
-    marginHorizontal: -4,
-    borderRadius: 10,
-    backgroundColor: colors.feed,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    shadowColor: '#5B6B90',
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  icon: {
-    position: 'absolute',
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: accent,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '700',
-    letterSpacing: -0.6,
-    color: colors.ink,
-    textAlign: 'center',
-    marginTop: 10,
-  },
-  text: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.muted,
-    textAlign: 'center',
-    marginTop: 12,
-    maxWidth: 420,
-  },
-  later: { fontSize: 15, color: colors.muted, fontWeight: '600' },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: c.bg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 32,
+    },
+    art: {
+      width: 220,
+      height: 130,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexDirection: 'row',
+      marginBottom: 28,
+    },
+    frame: {
+      width: 44,
+      height: 58,
+      marginHorizontal: -4,
+      borderRadius: 10,
+      backgroundColor: c.feed,
+      borderWidth: 2,
+      borderColor: c.surface,
+      shadowColor: '#5B6B90',
+      shadowOpacity: 0.18,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+    },
+    icon: {
+      position: 'absolute',
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: c.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderColor: accent,
+    },
+    title: {
+      fontSize: 26,
+      fontWeight: '700',
+      letterSpacing: -0.6,
+      color: c.ink,
+      textAlign: 'center',
+      marginTop: 10,
+    },
+    text: {
+      fontSize: 15,
+      lineHeight: 22,
+      color: c.muted,
+      textAlign: 'center',
+      marginTop: 12,
+      maxWidth: 420,
+    },
+    later: { fontSize: 15, color: c.muted, fontWeight: '600' },
+  });

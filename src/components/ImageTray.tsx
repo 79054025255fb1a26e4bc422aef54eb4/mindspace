@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -33,8 +32,9 @@ import {
   SearchResult,
   Tile,
 } from '../photos';
-import { colors, label, radius } from '../theme';
-import { PrimaryButton, tap } from './Glass';
+import { Palette, label, radius } from '../theme';
+import { useStyles, useTheme } from '../ThemeContext';
+import { PillFill, PrimaryButton, tap } from './Glass';
 
 const TABS = ['Mes photos', 'Recherche'] as const;
 const SUGGESTIONS = ['architecture', 'céramique', 'nature', 'texture', 'peinture', 'design'];
@@ -53,6 +53,8 @@ export function ImageTray({
   onClose: () => void;
   onPick: (p: Picked) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const sheetW = Math.min(width, 640);
   const [tab, setTab] = useState(0);
@@ -89,12 +91,7 @@ export function ImageTray({
           <View style={styles.segment}>
             {TABS.map((t, i) => (
               <Pressable key={t} onPress={() => go(i)} style={styles.segTab}>
-                {tab === i && (
-                  <LinearGradient
-                    colors={['#3A3D45', '#16171B', '#0B0B0D']}
-                    style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
-                  />
-                )}
+                {tab === i && <PillFill />}
                 <Text style={[styles.segText, tab === i && styles.segTextOn]}>{t}</Text>
               </Pressable>
             ))}
@@ -146,6 +143,7 @@ function TileView({
   busy: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles(makeStyles);
   return (
     <Pressable onPress={onPress} style={{ width: size, height: size, margin: GAP / 2 }}>
       <Image
@@ -176,6 +174,7 @@ function PhotosPage({
   onPick: PickFn;
   visible: boolean;
 }) {
+  const styles = useStyles(makeStyles);
   const [access, setAccess] = useState<PhotoAccess | null>(null);
   const [tiles, setTiles] = useState<Tile[]>([]);
   const page = useRef<{ cursor?: string; more: boolean; loading: boolean }>({
@@ -294,6 +293,8 @@ function SearchPage({
   busy: string | null;
   onPick: PickFn;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'error' | 'limit'>('idle');
@@ -415,6 +416,7 @@ function SearchPage({
 
 /** Pale tiles breathing while results are on their way: clearly "loading", never "broken". */
 function SkeletonGrid({ cols, size }: { cols: number; size: number }) {
+  const styles = useStyles(makeStyles);
   const pulse = useRef(new Animated.Value(0.45)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -452,6 +454,8 @@ function Notice({
   secondary?: string;
   onSecondary?: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.notice}>
       <Ionicons name={icon} size={34} color={colors.ink} />
@@ -467,87 +471,88 @@ function Notice({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(17,17,17,0.18)' },
-  sheet: {
-    position: 'absolute',
-    bottom: 0,
-    alignSelf: 'center',
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    overflow: 'hidden',
-    paddingTop: 8,
-  },
-  grip: {
-    width: 36,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.line,
-    alignSelf: 'center',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  segment: {
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: 999,
-    backgroundColor: colors.feed,
-  },
-  segTab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, overflow: 'hidden' },
-  segText: { fontSize: 14, fontWeight: '600', color: '#5A606B' },
-  segTextOn: { color: '#fff' },
-  tileBusy: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  limited: { paddingHorizontal: 14, paddingVertical: 10 },
-  limitedText: { fontSize: 13, color: colors.muted },
-  link: { color: colors.ink, fontWeight: '600', textDecorationLine: 'underline' },
-  empty: { fontSize: 14, color: colors.muted, textAlign: 'center', marginTop: 40, padding: 20 },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 14,
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: colors.feed,
-  },
-  searchInput: { flex: 1, fontSize: 15, color: colors.ink, paddingVertical: 10 },
-  suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 14 },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(20,30,60,0.2)',
-  },
-  chipText: { fontSize: 14, color: colors.ink },
-  credit: { width: '100%', marginTop: 18 },
-  skeleton: { flexDirection: 'row', flexWrap: 'wrap' },
-  skeletonTile: { margin: GAP / 2, backgroundColor: colors.feed },
-  notice: { alignItems: 'center', paddingHorizontal: 28, paddingTop: 30 },
-  noticeTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.ink,
-    marginTop: 12,
-    letterSpacing: -0.3,
-  },
-  noticeText: {
-    fontSize: 14,
-    color: colors.muted,
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 20,
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(17,17,17,0.18)' },
+    sheet: {
+      position: 'absolute',
+      bottom: 0,
+      alignSelf: 'center',
+      backgroundColor: c.surface,
+      borderTopLeftRadius: radius.xl,
+      borderTopRightRadius: radius.xl,
+      overflow: 'hidden',
+      paddingTop: 8,
+    },
+    grip: {
+      width: 36,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: c.line,
+      alignSelf: 'center',
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    segment: {
+      flexDirection: 'row',
+      padding: 3,
+      borderRadius: 999,
+      backgroundColor: c.feed,
+    },
+    segTab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, overflow: 'hidden' },
+    segText: { fontSize: 14, fontWeight: '600', color: c.soft },
+    segTextOn: { color: c.primaryText },
+    tileBusy: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: 'rgba(0,0,0,0.35)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    limited: { paddingHorizontal: 14, paddingVertical: 10 },
+    limitedText: { fontSize: 13, color: c.muted },
+    link: { color: c.ink, fontWeight: '600', textDecorationLine: 'underline' },
+    empty: { fontSize: 14, color: c.muted, textAlign: 'center', marginTop: 40, padding: 20 },
+    search: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginHorizontal: 14,
+      marginBottom: 10,
+      paddingHorizontal: 14,
+      borderRadius: 999,
+      backgroundColor: c.feed,
+    },
+    searchInput: { flex: 1, fontSize: 15, color: c.ink, paddingVertical: 10 },
+    suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 14 },
+    chip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 999,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+    },
+    chipText: { fontSize: 14, color: c.ink },
+    credit: { width: '100%', marginTop: 18 },
+    skeleton: { flexDirection: 'row', flexWrap: 'wrap' },
+    skeletonTile: { margin: GAP / 2, backgroundColor: c.feed },
+    notice: { alignItems: 'center', paddingHorizontal: 28, paddingTop: 30 },
+    noticeTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: c.ink,
+      marginTop: 12,
+      letterSpacing: -0.3,
+    },
+    noticeText: {
+      fontSize: 14,
+      color: c.muted,
+      textAlign: 'center',
+      marginTop: 8,
+      lineHeight: 20,
+    },
+  });

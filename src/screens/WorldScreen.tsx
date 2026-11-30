@@ -32,7 +32,8 @@ import { BrainViewer } from '../components/BrainViewer';
 import { Glass, GlassIcon, tap } from '../components/Glass';
 import { people } from '../data/mock';
 import { PagerContext } from '../store';
-import { accent, colors, label, radius } from '../theme';
+import { Palette, accent, label, radius } from '../theme';
+import { useStyles, useTheme } from '../ThemeContext';
 import { Person } from '../types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -112,6 +113,8 @@ const EDGE = 28;
  * Drag to spin, pinch to zoom down to a city, touch a bubble to fly there and open their brain.
  */
 export function WorldScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const { gesture: pager, page } = useContext(PagerContext);
   // At zoom 1 the globe is wider than the screen: it fills the page, the curve shows at the top.
@@ -288,7 +291,7 @@ export function WorldScreen() {
     // Explicit size: everything inside is absolutely positioned, nothing else gives it a height.
     <View style={[styles.screen, { width, height }]}>
       <LinearGradient
-        colors={['#F4F6FA', '#E9EDF4', '#F7F8FB']}
+        colors={colors.mapBg}
         locations={[0, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -305,11 +308,16 @@ export function WorldScreen() {
             {/* Soft atmosphere around the globe. */}
             <Circle cx={cx} cy={cy} r={R * 1.075} fill="url(#atmo)" />
             <Circle cx={cx} cy={cy} r={R} fill={colors.ocean} />
-            <Path d={path(graticule) ?? ''} stroke="#E2E5EA" strokeWidth={0.6} fill="none" />
+            <Path
+              d={path(graticule) ?? ''}
+              stroke={colors.graticule}
+              strokeWidth={0.6}
+              fill="none"
+            />
             <Path
               d={path(landShape as never) ?? ''}
               fill={colors.land}
-              stroke="#FFFFFF"
+              stroke={colors.landEdge}
               strokeWidth={0.6}
             />
             <G>
@@ -338,7 +346,7 @@ export function WorldScreen() {
                       fontSize={on ? 15 : 13}
                       fontWeight="700"
                       fontFamily={FONT}
-                      fill={colors.ink}
+                      fill="#111111"
                       textAnchor="middle"
                       onPress={press}
                     >
@@ -355,7 +363,7 @@ export function WorldScreen() {
                     {showNames &&
                       // A white outline first, then the name: readable on land and on sea.
                       [
-                        { stroke: '#FFFFFF', strokeWidth: 3.5 },
+                        { stroke: colors.halo, strokeWidth: 3.5 },
                         { stroke: 'none', strokeWidth: 0 },
                       ].map((o, k) => (
                         <SvgText
@@ -413,6 +421,7 @@ export function WorldScreen() {
 }
 
 function PersonSheet({ person, onClose }: { person: Person | null; onClose: () => void }) {
+  const styles = useStyles(makeStyles);
   const { width } = useWindowDimensions();
   const [visiting, setVisiting] = useState(false);
   const postW = Math.min(width, 560) - 32;
@@ -440,35 +449,36 @@ function PersonSheet({ person, onClose }: { person: Person | null; onClose: () =
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { backgroundColor: colors.bg, overflow: 'hidden' },
-  top: { position: 'absolute', top: 104, left: 0, right: 0, alignItems: 'center' },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  chipText: { fontSize: 13, fontWeight: '600', color: colors.ink },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: accent },
-  controls: { position: 'absolute', right: 16 + EDGE / 2, bottom: 110, gap: 10 },
-  bottom: { position: 'absolute', bottom: 40, left: 0, right: 0, alignItems: 'center' },
-  privacy: { paddingHorizontal: 14, paddingVertical: 8 },
-  backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: colors.feed,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    paddingTop: 12,
-    maxHeight: '88%',
-  },
-  grip: {
-    width: 36,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.line,
-    alignSelf: 'center',
-    marginBottom: 14,
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    screen: { backgroundColor: c.bg, overflow: 'hidden' },
+    top: { position: 'absolute', top: 104, left: 0, right: 0, alignItems: 'center' },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    chipText: { fontSize: 13, fontWeight: '600', color: c.ink },
+    liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: accent },
+    controls: { position: 'absolute', right: 16 + EDGE / 2, bottom: 110, gap: 10 },
+    bottom: { position: 'absolute', bottom: 40, left: 0, right: 0, alignItems: 'center' },
+    privacy: { paddingHorizontal: 14, paddingVertical: 8 },
+    backdrop: { flex: 1, backgroundColor: c.overlay, justifyContent: 'flex-end' },
+    sheet: {
+      backgroundColor: c.feed,
+      borderTopLeftRadius: radius.xl,
+      borderTopRightRadius: radius.xl,
+      paddingTop: 12,
+      maxHeight: '88%',
+    },
+    grip: {
+      width: 36,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: c.line,
+      alignSelf: 'center',
+      marginBottom: 14,
+    },
+  });

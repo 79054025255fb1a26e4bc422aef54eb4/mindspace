@@ -224,6 +224,10 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Arêtes des murs plus marquées
   - [x] Recherche « ne répond pas » → pages de 20 (limite Openverse sans compte) + secours Wikimedia Commons
   - [ ] Gomme : zoom à deux doigts pour les détails
+  - [x] Monde saccadé → animé seulement sur sa page (il tournait en fond 60 fois/s), une seule boucle, côtes simplifiées selon le zoom, élan
+  - [x] Couches : Devant / Derrière, une image qui chevauche à la fois
+  - [x] Bouton paramètres (haut gauche) + écran Paramètres
+  - [x] Mode sombre (Auto / Clair / Sombre), les cerveaux restent blancs à l'intérieur
   - [x] Gomme utilisable en partant de l'extérieur de l'image (pour arrondir les bords)
   - [x] Rotation du cadrage : poignée au-dessus du cadre (façon Canva), aimantée à 0/90/180°, le cadre rétrécit pour rester dans la photo
   - [x] Glitch de page en tournant dans une salle → gestes natifs (react-native-gesture-handler) : la salle bloque le swipe de page au niveau du système
