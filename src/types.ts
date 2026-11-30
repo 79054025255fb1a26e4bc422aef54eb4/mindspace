@@ -1,7 +1,16 @@
-export type Format = 'portrait' | 'square' | 'landscape';
+/**
+ * Part of the source image that is shown, as fractions of its width / height (0..1): the frame
+ * before rotation, then turned by `rot` radians (clockwise) around its center.
+ */
+export type Crop = { x: number; y: number; w: number; h: number; rot?: number };
 
-/** How the image is cut out. */
-export type CutShape = 'rect' | 'rounded' | 'round' | 'arch';
+export const FULL_CROP: Crop = { x: 0, y: 0, w: 1, h: 1 };
+
+/**
+ * One finger stroke of the eraser, in source-image pixels (so it stays on the same spot of the
+ * picture when you re-crop). `restore` paints the picture back.
+ */
+export type Stroke = { mode: 'erase' | 'restore'; size: number; points: number[] };
 
 /** The four walls, named as seen from the center (north = straight ahead when you arrive). */
 export type Wall = 'north' | 'east' | 'south' | 'west';
@@ -13,12 +22,10 @@ export type Item = {
   /** Natural size of the source image, needed to crop it correctly. */
   imgW: number;
   imgH: number;
-  format: Format;
-  shape: CutShape;
-  /** Crop: zoom inside the frame (>= 1) and offset as a fraction of the frame, clamped to ±(scale-1)/2. */
-  scale: number;
-  x: number;
-  y: number;
+  /** Free crop, always inside the image (never any blank around it). */
+  crop: Crop;
+  /** Eraser strokes, oldest first. Empty or missing = nothing erased. */
+  erase?: Stroke[];
   /** Which wall it is stuck on. */
   wall: Wall;
   /** Horizontal position of the center along the wall, in meters from the wall's middle (+ = to the right when facing it). */
@@ -27,6 +34,8 @@ export type Item = {
   v: number;
   /** Height of the image in meters. */
   size: number;
+  /** Author + license, for images found with the image search. */
+  credit?: string;
 };
 
 export type RoomSize = 'S' | 'M' | 'L';
@@ -37,6 +46,11 @@ export type Brain = {
   items: Item[];
 };
 
+/** Who can comment on a brain (set by its owner). */
+export type CommentSetting = 'public' | 'followers' | 'off';
+
+export type Comment = { id: string; author: string; text: string };
+
 /** Someone else. lat/lon is a point they chose, never their real location. */
 export type Person = {
   id: string;
@@ -45,13 +59,18 @@ export type Person = {
   lat: number;
   lon: number;
   brain: Brain;
+  /** Description written when the brain was published. */
+  caption: string;
+  likes: number;
+  /** Published this many hours ago. */
+  hoursAgo: number;
+  comments: Comment[];
+  commentSetting: CommentSetting;
 };
 
-export const formatRatio: Record<Format, number> = {
-  portrait: 3 / 4,
-  square: 1,
-  landscape: 16 / 9,
-};
+/** Width / height of the image as shown (after cropping). */
+export const itemRatio = (it: Pick<Item, 'crop' | 'imgW' | 'imgH'>) =>
+  (it.crop.w * it.imgW) / (it.crop.h * it.imgH);
 
 /** Room dimensions in meters: width (x), height, depth (z). */
 export const roomDims: Record<RoomSize, { w: number; h: number; d: number }> = {

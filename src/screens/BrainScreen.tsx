@@ -1,32 +1,38 @@
-import * as ImagePicker from 'expo-image-picker';
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Share,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { BrainView } from '../components/BrainView';
 import { Glass, GlassButton, PrimaryButton, tap } from '../components/Glass';
 import { ImageEditor } from '../components/ImageEditor';
-import { PerfBadge } from '../components/PerfBadge';
 import { Slider } from '../components/Slider';
-import { recenterCamera, resetCamera, useCamera } from '../camera';
-import { clamp, clampOnWall, EYE, wallHit } from '../scene';
-import { useRenderer } from '../renderer';
+import { CameraTarget, clamp, clampOnWall, EYE, newTarget, wallHit } from '../scene';
 import { PagerContext, uid, useBrain } from '../store';
-import { accent, colors, label } from '../theme';
-import { Format, Item, roomDims, roomSizes } from '../types';
+import { Palette, accent, label } from '../theme';
+import { useStyles } from '../ThemeContext';
+import { FULL_CROP, Item, roomDims, roomSizes } from '../types';
+import { ImageTray } from '../components/ImageTray';
+import { layerInfo } from '../layers';
+import { Picked } from '../photos';
 
 const BRAIN_PAGE = 2;
-const formatFor = (w: number, h: number): Format => (w / h > 1.2 ? 'landscape' : w / h < 0.85 ? 'portrait' : 'square');
-
 /** Right screen: your own brain, a white room you stand in and look around 360°. */
 export function BrainScreen() {
+  const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const { page } = useContext(PagerContext);
-  const { brain, setSize, addItem, updateItem, removeItem } = useBrain();
+  const { brain, setSize, addItem, updateItem, removeItem, moveLayer } = useBrain();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [panel, setPanel] = useState<'none' | 'size'>('none');
   const [copied, setCopied] = useState(false);
-  const cam = useCamera();
-  const { debug, setDebug } = useRenderer();
+  const cam = useRef<CameraTarget>(newTarget());
   const active = page === BRAIN_PAGE;
 
   // Every time you enter your brain you "spawn" in it again, with a short boot message.
@@ -34,7 +40,7 @@ export function BrainScreen() {
   const welcome = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!active) return;
-    resetCamera(cam);
+    cam.current = newTarget();
     setVisit((n) => n + 1);
     welcome.setValue(0);
     Animated.sequence([
@@ -43,19 +49,21 @@ export function BrainScreen() {
       Animated.delay(1500),
       Animated.timing(welcome, { toValue: 0, duration: 350, useNativeDriver: true }),
     ]).start();
-  }, [active, welcome, cam]);
+  }, [active, welcome]);
 
   const selected = brain.items.find((i) => i.id === selectedId) ?? null;
+  const layers = selected ? layerInfo(brain.items, selected.id) : { above: 0, below: 0 };
   const empty = brain.items.length === 0;
 
-  const addImage = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
-    if (res.canceled || !res.assets?.[0]) return;
-    const a = res.assets[0];
+  // Adding an image opens the drawer (your photos, or image search); the pick goes to the editor.
+  const [tray, setTray] = useState(false);
+  const addImage = () => setTray(true);
+  const onPicked = (a: Picked) => {
+    setTray(false);
     const imgW = a.width || 1000;
     const imgH = a.height || 1000;
     // New images go on the wall right in front of where you are looking.
-    const t = { yaw: cam.yaw.value, pitch: cam.pitch.value };
+    const t = cam.current;
     const { wall, u } = wallHit(brain, t.yaw);
     const { w: rw, d: rd } = roomDims[brain.size];
     const toWall = Math.min(rw, rd) / 2;
@@ -66,11 +74,8 @@ export function BrainScreen() {
         uri: a.uri,
         imgW,
         imgH,
-        format: formatFor(imgW, imgH),
-        shape: 'rounded',
-        scale: 1,
-        x: 0,
-        y: 0,
+        credit: a.credit,
+        crop: FULL_CROP,
         wall,
         u,
         v: clamp(EYE + Math.tan(t.pitch) * toWall, 0.8, 3),
@@ -100,7 +105,7 @@ export function BrainScreen() {
         mode="edit"
         live={active}
         spawn
-        camera={cam}
+        camRef={cam}
         selectedId={selectedId}
         onSelect={(id) => {
           setSelectedId(id);
@@ -110,36 +115,26 @@ export function BrainScreen() {
       />
 
       <View style={styles.header} pointerEvents="box-none">
-        {/* Long press: hidden debug panel (frame rate, renderer switch). */}
-        <Pressable
-          onLongPress={() => {
-            tap('medium');
-            setDebug(!debug);
-          }}
-          delayLongPress={600}
-        >
-          <Glass radius={20} style={styles.titleCard}>
-            <Text style={styles.title}>Mon cerveau</Text>
-            <View style={styles.metaRow}>
-              <View style={styles.dot} />
-              <Text style={label}>moi · Paris</Text>
-            </View>
-          </Glass>
-        </Pressable>
+        <Glass radius={20} style={styles.titleCard}>
+          <Text style={styles.title}>Mon cerveau</Text>
+          <View style={styles.metaRow}>
+            <View style={styles.dot} />
+            <Text style={label}>moi · Paris</Text>
+          </View>
+        </Glass>
         <GlassButton label={copied ? 'Lien copié ✓' : 'Partager'} onPress={share} />
       </View>
-
-      {debug && (
-        <View style={styles.debug} pointerEvents="box-none">
-          <PerfBadge />
-        </View>
-      )}
 
       <Animated.View
         pointerEvents="none"
         style={[
           styles.welcome,
-          { opacity: welcome, transform: [{ translateY: welcome.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] },
+          {
+            opacity: welcome,
+            transform: [
+              { translateY: welcome.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
+            ],
+          },
         ]}
       >
         <Glass radius={18} style={styles.welcomeCard}>
@@ -160,8 +155,34 @@ export function BrainScreen() {
               max={roomDims[brain.size].h - 0.2}
               onChange={(s) => updateItem({ ...selected, size: s })}
             />
+            {layers.above + layers.below > 0 && (
+              // Only shown when the image overlaps another one: one tap = one visible change.
+              <View style={styles.row}>
+                <GlassButton
+                  icon="arrow-up"
+                  label="Devant"
+                  disabled={layers.above === 0}
+                  onPress={() => {
+                    tap('select');
+                    moveLayer(selected.id, 'up');
+                  }}
+                />
+                <GlassButton
+                  icon="arrow-down"
+                  label="Derrière"
+                  disabled={layers.below === 0}
+                  onPress={() => {
+                    tap('select');
+                    moveLayer(selected.id, 'down');
+                  }}
+                />
+              </View>
+            )}
             <View style={styles.row}>
-              <GlassButton label="Découper" onPress={() => setEditing({ item: selected, isNew: false })} />
+              <GlassButton
+                label="Retoucher"
+                onPress={() => setEditing({ item: selected, isNew: false })}
+              />
               <GlassButton
                 label="Retirer"
                 danger
@@ -178,30 +199,52 @@ export function BrainScreen() {
             <Text style={label}>Cerveau · 0 image</Text>
             <Text style={styles.emptyTitle}>Une salle blanche, toute à toi</Text>
             <Text style={styles.emptyText}>
-              Colle ta première image au mur, juste devant toi.{'\n'}Tourne-toi : la pièce fait tout le tour.
+              Colle ta première image au mur, juste devant toi.{'\n'}Tourne-toi : la pièce fait tout
+              le tour.
             </Text>
-            <PrimaryButton big label="+ Ajouter une image" onPress={addImage} style={{ marginTop: 14 }} />
+            <PrimaryButton
+              big
+              label="+ Ajouter une image"
+              onPress={addImage}
+              style={{ marginTop: 14 }}
+            />
           </Glass>
         ) : (
           <View style={{ alignItems: 'center', gap: 10, alignSelf: 'stretch' }}>
             {panel === 'size' && (
               <Glass radius={999} style={styles.sizeRow}>
                 {roomSizes.map((s) => (
-                  <GlassButton key={s.key} label={s.label} active={brain.size === s.key} onPress={() => setSize(s.key)} />
+                  <GlassButton
+                    key={s.key}
+                    label={s.label}
+                    active={brain.size === s.key}
+                    onPress={() => setSize(s.key)}
+                  />
                 ))}
               </Glass>
             )}
             <View style={styles.row}>
               <PrimaryButton big label="+ Image" onPress={addImage} />
-              <GlassButton label="Taille" active={panel === 'size'} onPress={() => setPanel(panel === 'size' ? 'none' : 'size')} />
+              <GlassButton
+                label="Taille"
+                active={panel === 'size'}
+                onPress={() => setPanel(panel === 'size' ? 'none' : 'size')}
+              />
               <GlassButton
                 label="Recentrer"
-                onPress={() => recenterCamera(cam)}
+                onPress={() => {
+                  cam.current.yaw = Math.round(cam.current.yaw / (2 * Math.PI)) * 2 * Math.PI;
+                  cam.current.pitch = 0.04;
+                  cam.current.dolly = 0;
+                  cam.current.spin = 0;
+                }}
               />
             </View>
           </View>
         )}
       </View>
+
+      <ImageTray visible={tray} onClose={() => setTray(false)} onPick={onPicked} />
 
       <ImageEditor
         item={editing?.item ?? null}
@@ -220,30 +263,55 @@ export function BrainScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F2F2F0' },
-  header: {
-    position: 'absolute',
-    top: 108,
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  titleCard: { paddingHorizontal: 16, paddingVertical: 10, gap: 3 },
-  title: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5, color: colors.ink },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: accent },
-  welcome: { position: 'absolute', top: '40%', alignSelf: 'center' },
-  debug: { position: 'absolute', top: 178, left: 16 },
-  welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
-  welcomeText: { fontSize: 17, fontWeight: '700', color: colors.ink, letterSpacing: -0.3 },
-  bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
-  card: { alignSelf: 'stretch', maxWidth: 520, width: '100%', marginHorizontal: 'auto', padding: 16, gap: 8 },
-  hint: { fontSize: 13, color: colors.muted, textAlign: 'center', marginBottom: 2 },
-  row: { flexDirection: 'row', gap: 8, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' },
-  sizeRow: { flexDirection: 'row', gap: 6, padding: 6 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.ink, letterSpacing: -0.3, marginTop: 6 },
-  emptyText: { fontSize: 14, color: colors.muted, textAlign: 'center', marginTop: 6, lineHeight: 20 },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: '#F2F2F0' },
+    header: {
+      position: 'absolute',
+      top: 108,
+      left: 16,
+      right: 16,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    titleCard: { paddingHorizontal: 16, paddingVertical: 10, gap: 3 },
+    title: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5, color: c.ink },
+    metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: accent },
+    welcome: { position: 'absolute', top: '40%', alignSelf: 'center' },
+    welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
+    welcomeText: { fontSize: 17, fontWeight: '700', color: c.ink, letterSpacing: -0.3 },
+    bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
+    card: {
+      alignSelf: 'stretch',
+      maxWidth: 520,
+      width: '100%',
+      marginHorizontal: 'auto',
+      padding: 16,
+      gap: 8,
+    },
+    hint: { fontSize: 13, color: c.muted, textAlign: 'center', marginBottom: 2 },
+    row: {
+      flexDirection: 'row',
+      gap: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+    },
+    sizeRow: { flexDirection: 'row', gap: 6, padding: 6 },
+    emptyTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: c.ink,
+      letterSpacing: -0.3,
+      marginTop: 6,
+    },
+    emptyText: {
+      fontSize: 14,
+      color: c.muted,
+      textAlign: 'center',
+      marginTop: 6,
+      lineHeight: 20,
+    },
+  });
