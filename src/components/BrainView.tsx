@@ -1,7 +1,9 @@
 import React, { memo, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { Platform, StyleSheet, View, ViewStyle } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
 import {
   GestureDetector,
+  GestureStateManager,
+  State,
   usePanGesture,
   usePinchGesture,
   useSimultaneousGestures,
@@ -60,8 +62,14 @@ import { RoomBackdrop } from './RoomBackdrop';
  */
 export type BrainViewMode = 'feed' | 'view' | 'edit';
 
-/** Full-screen room only: strips on the left/right edges where a swipe still changes page. */
-const PAGE_EDGE = 24;
+/**
+ * A drag that starts this close to a side of the screen, horizontal and fast, changes page
+ * instead of turning the room. A slow one still turns the room.
+ */
+const PAGE_EDGE = 32;
+/** How far (px) an edge drag goes before deciding, and the speed (px/ms) that means "next page". */
+const EDGE_DECIDE = 14;
+const EDGE_SPEED = 0.45;
 /** While carrying an image, this close to a side the camera turns (faster near the edge). */
 const CARRY_EDGE = 70;
 /** Radians per second at the very edge. */
@@ -302,16 +310,57 @@ export function BrainView({
   const pitchAcc = useSharedValue(0);
   const dollyStart = useSharedValue(0);
   const pinching = useSharedValue(false);
+  // Where and when the finger went down (to tell a page swipe from the edge apart).
+  const { width: screenW } = useWindowDimensions();
+  const screenWSV = useSharedValue(screenW);
+  useEffect(() => {
+    screenWSV.value = screenW;
+  }, [screenW, screenWSV]);
+  const down = useSharedValue({ x: 0, y: 0, ax: 0, t: 0 });
+  // Only where there are pages to swipe to (not in the full-screen visit, a modal).
+  const edgeSwipes = !!pager && mode !== 'view';
 
   const pan = usePanGesture({
     // The page swipe waits for this drag to fail: in a room, a drag is always for the room.
     block: pager,
-    // In the feed, only a sideways drag is for the room; up/down scrolls the feed.
-    activeOffsetX: feed ? [-6, 6] : undefined,
-    failOffsetY: feed ? [-12, 12] : undefined,
-    minDistance: feed ? undefined : 2,
-    // Full-screen room: a thin strip on each side still swipes to the next page.
-    hitSlop: edit ? { left: -PAGE_EDGE, right: -PAGE_EDGE } : undefined,
+    // We decide ourselves when the drag is for the room (onTouchesMove): in the feed only a
+    // sideways drag is (up/down scrolls the feed), and a fast swipe from a screen edge is for the
+    // pages. Failing lets the gestures waiting for this one (pages, feed list) take over.
+    manualActivation: true,
+    onTouchesDown: (e) => {
+      if (e.numberOfTouches !== 1) return;
+      const t = e.changedTouches[0];
+      down.value = { x: t.x, y: t.y, ax: t.absoluteX, t: Date.now() };
+    },
+    onTouchesMove: (e) => {
+      if (e.state !== State.BEGAN) return; // already decided
+      if (e.numberOfTouches > 1) {
+        GestureStateManager.activate(e.handlerTag); // two fingers: the room (pinch to walk)
+        return;
+      }
+      const t = e.allTouches[0];
+      const d = down.value;
+      const adx = Math.abs(t.x - d.x);
+      const ady = Math.abs(t.y - d.y);
+      if (feed) {
+        if (ady > 12 && ady >= adx) {
+          GestureStateManager.fail(e.handlerTag); // scrolling the feed
+          return;
+        }
+        if (adx < 6) return;
+      } else if (adx + ady < 2) return;
+      const w = screenWSV.value;
+      const fromEdge = edgeSwipes && !carried.value && (d.ax < PAGE_EDGE || d.ax > w - PAGE_EDGE);
+      if (fromEdge) {
+        if (adx + ady < EDGE_DECIDE) return; // wait a little to see how it moves
+        const speed = adx / Math.max(1, Date.now() - d.t);
+        if (adx > ady && speed > EDGE_SPEED) {
+          GestureStateManager.fail(e.handlerTag); // a quick swipe from the edge: next page
+          return;
+        }
+      }
+      GestureStateManager.activate(e.handlerTag);
+    },
     onBegin: (e) => {
       // Touching the room stops a spin right away, like catching a list.
       cancelAnimation(cam.yaw);
