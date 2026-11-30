@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { defaultBrain } from './data/mock';
-import { Brain, Item } from './types';
+import { Brain, Item, RoomSize } from './types';
 
-// v3: brains became 360° worlds; older saved rooms are not compatible.
+// v3: brains are 360° rooms; positions are around the room center.
 const KEY = 'mindspace.brain.v3';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -11,6 +11,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 type BrainStore = {
   brain: Brain;
   ready: boolean;
+  setSize: (size: RoomSize) => void;
   addItem: (item: Item) => void;
   updateItem: (item: Item) => void;
   removeItem: (id: string) => void;
@@ -25,7 +26,7 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
   // Load once, then save on every change.
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((raw) => raw && setBrain(JSON.parse(raw)))
+      .then((raw) => raw && setBrain({ ...defaultBrain, ...JSON.parse(raw) }))
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);
@@ -38,6 +39,7 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
     () => ({
       brain,
       ready,
+      setSize: (size) => setBrain((b) => ({ ...b, size })),
       addItem: (item) => setBrain((b) => ({ ...b, items: [...b.items, item] })),
       updateItem: (item) => setBrain((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? item : i)) })),
       removeItem: (id) => setBrain((b) => ({ ...b, items: b.items.filter((i) => i.id !== id) })),

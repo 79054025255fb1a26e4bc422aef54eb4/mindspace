@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius } from '../theme';
+import { accent, colors, label, radius } from '../theme';
 import { Brain } from '../types';
 import { BrainView } from './BrainView';
 
@@ -26,7 +26,9 @@ export function BrainPost({
   return (
     <View style={{ width }}>
       <View style={styles.meta}>
-        <View style={styles.avatar} />
+        <View style={styles.avatar}>
+          <View style={styles.live} />
+        </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{name}</Text>
           <Text style={styles.place}>{place}</Text>
@@ -42,7 +44,24 @@ export function BrainPost({
 const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.line },
+  live: {
+    position: 'absolute',
+    right: -1,
+    bottom: -1,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: accent,
+    borderWidth: 2,
+    borderColor: colors.bg,
+  },
   name: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  place: { fontSize: 13, color: colors.muted },
-  square: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#8FD3F7' },
+  place: { ...label, marginTop: 2 },
+  square: {
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: '#F2F2F0',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.08)',
+  },
 });

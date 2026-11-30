@@ -1,22 +1,20 @@
 /**
  * 360° 2.5D engine — no 3D library.
  *
- * You stand in the middle of a Frutiger Aero world. The camera turns all the way
- * around (yaw), looks a bit up/down (pitch), dollies forward (zoom) and shifts
- * with the phone's tilt. Images and bubbles are flat cards that always face you,
- * so placing them only needs a perspective divide — that's what keeps it light
- * and crisp. The scenery (sky, sun, clouds, hills) is "infinitely far" and only
- * follows the camera's rotation, so near things slide over it: depth.
+ * You stand in the middle of a white room. The camera turns all the way around
+ * (yaw), looks a bit up/down (pitch), walks forward/back (dolly) and shifts with
+ * the phone's tilt. Images are flat cards that always face you, so placing them
+ * only needs a perspective divide. The room's faces and floor grid are projected
+ * and clipped against the camera plane, so it stays correct at any angle.
  *
- * Units are meters. y is up; at yaw 0 you look towards -z.
+ * Units are meters. y is up; at yaw 0 you look towards -z. The room is centered on you.
  */
+import { Brain, roomDims } from './types';
 
 export const EYE = 1.6;
-export const NEAR = 0.3;
-export const PITCH_MIN = -0.45;
-export const PITCH_MAX = 0.55;
-export const DOLLY_MIN = -1.5;
-export const DOLLY_MAX = 4;
+export const NEAR = 0.15;
+export const PITCH_MIN = -0.5;
+export const PITCH_MAX = 0.6;
 
 /** What gestures drive. */
 export type CameraTarget = {
@@ -42,105 +40,124 @@ export function viewParams(w: number, h: number): View {
   return { w, h, cx: w / 2, cy: h / 2, f };
 }
 
-export function cameraFor(t: CameraTarget, tilt: { x: number; y: number }): Camera {
+/** How far you can walk from the center before touching a wall. */
+export const walkLimit = (brain: Brain) => {
+  const { w, d } = roomDims[brain.size];
+  return Math.min(w, d) / 2 - 0.8;
+};
+
+export function cameraFor(t: CameraTarget, tilt: { x: number; y: number }, brain: Brain): Camera {
   const s = Math.sin(t.yaw);
   const c = Math.cos(t.yaw);
+  const { w, d } = roomDims[brain.size];
   // forward = (s, 0, -c), right = (c, 0, s)
   return {
     yaw: t.yaw,
     pitch: t.pitch,
-    x: s * t.dolly + c * tilt.x,
+    x: clamp(s * t.dolly + c * tilt.x, -w / 2 + 0.4, w / 2 - 0.4),
     y: EYE + tilt.y,
-    z: -c * t.dolly + s * tilt.x,
+    z: clamp(-c * t.dolly + s * tilt.x, -d / 2 + 0.4, d / 2 - 0.4),
   };
 }
 
-/** World point → screen. `k` = pixels per meter at that depth. Null when behind you. */
-export function project(v: View, cam: Camera, px: number, py: number, pz: number) {
-  const dx = px - cam.x;
-  const dy = py - cam.y;
-  const dz = pz - cam.z;
+type V3 = [number, number, number];
+
+/** World → camera space (X right, Y up, Z forward). */
+function toCam(cam: Camera, p: V3): V3 {
+  const dx = p[0] - cam.x;
+  const dy = p[1] - cam.y;
+  const dz = p[2] - cam.z;
   const s = Math.sin(cam.yaw);
   const c = Math.cos(cam.yaw);
   const X = dx * c + dz * s;
   const Zf = dx * s - dz * c;
   const sp = Math.sin(cam.pitch);
   const cp = Math.cos(cam.pitch);
-  const Y = dy * cp - Zf * sp;
-  const Z = Zf * cp + dy * sp;
-  if (Z < NEAR) return null;
-  const k = v.f / Z;
-  return { x: v.cx + X * k, y: v.cy - Y * k, k, depth: Z };
+  return [X, dy * cp - Zf * sp, Zf * cp + dy * sp];
 }
 
-/** A direction (azimuth, elevation) at infinity → screen. Only the rotation matters. */
-export function projectDir(v: View, cam: Camera, az: number, elev: number) {
-  const ce = Math.cos(elev);
-  return project(v, { ...cam, x: 0, y: 0, z: 0 }, Math.sin(az) * ce * 1000, Math.sin(elev) * 1000, -Math.cos(az) * ce * 1000);
+const toScreen = (v: View, q: V3) => ({ x: v.cx + (q[0] * v.f) / q[2], y: v.cy - (q[1] * v.f) / q[2] });
+
+/** World point → screen. `k` = pixels per meter at that depth. Null when behind you. */
+export function project(v: View, cam: Camera, px: number, py: number, pz: number) {
+  const q = toCam(cam, [px, py, pz]);
+  if (q[2] < NEAR) return null;
+  const k = v.f / q[2];
+  return { x: v.cx + q[0] * k, y: v.cy - q[1] * k, k, depth: q[2] };
 }
 
-/** Screen y of something at a given elevation, for a screen column (used for hills). */
-export function elevToY(v: View, cam: Camera, elev: number) {
-  return v.cy - v.f * Math.tan(elev - cam.pitch);
+/** Clip a polygon (camera space) to Z >= NEAR. */
+function clipNear(poly: V3[]): V3[] {
+  const out: V3[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const ina = a[2] >= NEAR;
+    const inb = b[2] >= NEAR;
+    if (ina) out.push(a);
+    if (ina !== inb) {
+      const t = (NEAR - a[2]) / (b[2] - a[2]);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]);
+    }
+  }
+  return out;
 }
 
-export function columnAz(v: View, cam: Camera, sx: number) {
-  return cam.yaw + Math.atan((sx - v.cx) / v.f);
+/** World polygon → SVG points string, or null if fully behind. */
+export function polygon(v: View, cam: Camera, pts: V3[]) {
+  const c = clipNear(pts.map((p) => toCam(cam, p)));
+  if (c.length < 3) return null;
+  return c
+    .map((q) => {
+      const s = toScreen(v, q);
+      return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+    })
+    .join(' ');
 }
 
-// ---------- Frutiger Aero scenery ----------
-
-export const SUN = { az: 0.55, elev: 0.42 };
-
-/** Rolling hills, periodic over 360° so they wrap seamlessly. Elevation in radians. */
-export const hillFar = (az: number) => 0.05 + 0.022 * Math.sin(3 * az + 1.3) + 0.012 * Math.sin(7 * az + 0.4);
-export const hillNear = (az: number) => 0.012 + 0.03 * Math.sin(2 * az + 0.2) + 0.012 * Math.sin(5 * az + 3.1);
-
-export type Cloud = { az: number; elev: number; size: number };
-export const CLOUDS: Cloud[] = [
-  { az: -0.3, elev: 0.22, size: 0.16 },
-  { az: 0.4, elev: 0.3, size: 0.12 },
-  { az: 1.2, elev: 0.18, size: 0.2 },
-  { az: 2.0, elev: 0.26, size: 0.14 },
-  { az: 2.7, elev: 0.16, size: 0.18 },
-  { az: 3.5, elev: 0.28, size: 0.13 },
-  { az: 4.3, elev: 0.2, size: 0.19 },
-  { az: 5.1, elev: 0.24, size: 0.15 },
-  { az: 5.8, elev: 0.14, size: 0.12 },
-];
-
-export type BubbleSeed = { id: number; az: number; dist: number; y0: number; r: number; speed: number; phase: number };
-
-/** Deterministic bubbles floating around you (same in every brain). */
-export const BUBBLES: BubbleSeed[] = Array.from({ length: 18 }, (_, i) => {
-  const rnd = (k: number) => {
-    const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
-    return x - Math.floor(x);
+/** World segment → screen segment, clipped. */
+export function segment(v: View, cam: Camera, a: V3, b: V3) {
+  let qa = toCam(cam, a);
+  let qb = toCam(cam, b);
+  if (qa[2] < NEAR && qb[2] < NEAR) return null;
+  const cut = (p: V3, o: V3): V3 => {
+    const t = (NEAR - p[2]) / (o[2] - p[2]);
+    return [p[0] + (o[0] - p[0]) * t, p[1] + (o[1] - p[1]) * t, NEAR];
   };
+  if (qa[2] < NEAR) qa = cut(qa, qb);
+  if (qb[2] < NEAR) qb = cut(qb, qa);
+  const sa = toScreen(v, qa);
+  const sb = toScreen(v, qb);
+  return { x1: sa.x, y1: sa.y, x2: sb.x, y2: sb.y };
+}
+
+/** The six faces of the room, with corners in world space. */
+export function roomFaces(brain: Brain) {
+  const { w, h, d } = roomDims[brain.size];
+  const L = -w / 2;
+  const R = w / 2;
+  const B = -d / 2;
+  const F = d / 2;
   return {
-    id: i,
-    az: rnd(1) * Math.PI * 2,
-    dist: 2.2 + rnd(2) * 9,
-    y0: rnd(3) * 5,
-    r: 0.08 + rnd(4) * 0.28,
-    speed: 0.08 + rnd(5) * 0.18,
-    phase: rnd(6) * Math.PI * 2,
+    floor: [[L, 0, B], [R, 0, B], [R, 0, F], [L, 0, F]] as V3[],
+    ceiling: [[L, h, B], [R, h, B], [R, h, F], [L, h, F]] as V3[],
+    north: [[L, 0, B], [R, 0, B], [R, h, B], [L, h, B]] as V3[],
+    south: [[L, 0, F], [R, 0, F], [R, h, F], [L, h, F]] as V3[],
+    west: [[L, 0, B], [L, 0, F], [L, h, F], [L, h, B]] as V3[],
+    east: [[R, 0, B], [R, 0, F], [R, h, F], [R, h, B]] as V3[],
   };
-});
-
-/** Bubble position at time t (seconds): rises slowly, wobbles, loops from the ground. */
-export function bubbleAt(b: BubbleSeed, t: number): [number, number, number] {
-  const y = ((b.y0 + b.speed * t) % 5.2) - 0.3;
-  const az = b.az + 0.04 * Math.sin(t * 0.5 + b.phase);
-  return [Math.sin(az) * b.dist, y, -Math.cos(az) * b.dist];
 }
 
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-/** Angle + distance of a point around you, and back. */
-export const polar = (p: [number, number, number]) => ({ az: Math.atan2(p[0], -p[2]), dist: Math.hypot(p[0], p[2]) });
-export const fromPolar = (az: number, dist: number, y: number): [number, number, number] => [
-  Math.sin(az) * dist,
-  y,
-  -Math.cos(az) * dist,
-];
+/** Angle + distance of a point around the room center, and back. */
+export const polar = (p: V3) => ({ az: Math.atan2(p[0], -p[2]), dist: Math.hypot(p[0], p[2]) });
+export const fromPolar = (az: number, dist: number, y: number): V3 => [Math.sin(az) * dist, y, -Math.cos(az) * dist];
+
+/** Farthest an image can be from the center in a given direction without going through a wall. */
+export function maxDist(brain: Brain, az: number) {
+  const { w, d } = roomDims[brain.size];
+  const sx = Math.abs(Math.sin(az)) || 1e-6;
+  const sz = Math.abs(Math.cos(az)) || 1e-6;
+  return Math.min((w / 2 - 0.15) / sx, (d / 2 - 0.15) / sz);
+}

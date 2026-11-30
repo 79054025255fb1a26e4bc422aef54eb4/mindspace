@@ -11,8 +11,8 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { cornerRadii } from '../cut';
-import { AquaButton, GlassButton, GlassIcon } from './Glass';
-import { colors, type } from '../theme';
+import { PrimaryButton, GlassButton, GlassIcon } from './Glass';
+import { colors, label, type } from '../theme';
 import { CutShape, Format, formatRatio, Item } from '../types';
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -49,7 +49,7 @@ export function CutPreview({ item, width, outline, gloss }: { item: Item; width:
     borderBottomLeftRadius: r.bl,
   };
   const pic = (
-    <View style={{ width, height, overflow: 'hidden', backgroundColor: '#DDEFF8', ...radii }}>
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: '#E4E5EA', ...radii }}>
       <Image
         source={{ uri: item.uri }}
         resizeMode="cover"
@@ -80,8 +80,8 @@ export function CutPreview({ item, width, outline, gloss }: { item: Item; width:
         margin: -o,
         padding: o,
         backgroundColor: '#FFFFFF',
-        shadowColor: '#4FC3FF',
-        shadowOpacity: 0.9,
+        shadowColor: '#5B7CFF',
+        shadowOpacity: 0.8,
         shadowRadius: 14,
         shadowOffset: { width: 0, height: 0 },
         borderTopLeftRadius: grow(r.tl),
@@ -166,18 +166,18 @@ export function ImageEditor({
   return (
     <Modal visible={!!item} animationType="fade" onRequestClose={onClose}>
       <View style={styles.screen}>
-        <LinearGradient colors={['#3FA6EE', '#9ED9F8', '#E8F8FF', '#BDEB9C']} locations={[0, 0.35, 0.7, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={['#FFFFFF', '#F1F2F6', '#E9ECF5']} style={StyleSheet.absoluteFill} />
         <View style={styles.top}>
           <GlassButton label="Annuler" onPress={onClose} />
-          <Text style={[type.heading, { color: '#fff', textShadowColor: 'rgba(0,60,120,0.4)', textShadowRadius: 4 }]}>Découper</Text>
-          <AquaButton label={isNew ? 'Placer ✦' : 'OK'} onPress={() => onSave(draft)} />
+          <Text style={label}>Découpe</Text>
+          <PrimaryButton label={isNew ? 'Placer ✦' : 'OK'} onPress={() => onSave(draft)} />
         </View>
 
         <View style={styles.stage}>
           <View {...responder.panHandlers}>
             <CutPreview item={draft} width={frameW} gloss />
           </View>
-          <Text style={[type.caption, { marginTop: 14, color: '#3F5164' }]}>Glisse pour déplacer · pince pour zoomer</Text>
+          <Text style={[type.caption, { marginTop: 14 }]}>Glisse pour déplacer · pince pour zoomer</Text>
         </View>
 
         <View style={styles.controls}>
@@ -196,7 +196,7 @@ export function ImageEditor({
 
 const styles = StyleSheet.create({
   edge: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)' },
-  screen: { flex: 1, backgroundColor: '#9ED9F8', paddingTop: 60, paddingBottom: 40 },
+  screen: { flex: 1, backgroundColor: '#F1F2F6', paddingTop: 60, paddingBottom: 40 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16 },
   link: { fontSize: 16, color: colors.ink },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },

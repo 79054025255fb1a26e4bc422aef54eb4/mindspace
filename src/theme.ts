@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 // Design tokens — "clean comme Apple": white, soft shadows, little color.
 export const colors = {
   bg: '#F7F7F5',
@@ -26,4 +28,18 @@ export const type = {
   heading: { fontSize: 17, fontWeight: '600' as const, letterSpacing: -0.2, color: colors.ink },
   body: { fontSize: 15, color: colors.ink },
   caption: { fontSize: 13, color: colors.muted },
+};
+
+/** Retro-futurist touch: small technical labels in a monospace face. */
+export const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, Menlo, monospace' });
+
+/** One accent only, used sparingly (LED strip, selection, live dots). */
+export const accent = '#5B7CFF';
+
+export const label = {
+  fontFamily: mono,
+  fontSize: 10.5,
+  letterSpacing: 1.2,
+  color: '#7A7F88',
+  textTransform: 'uppercase' as const,
 };

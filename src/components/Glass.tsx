@@ -31,7 +31,7 @@ export function Glass({
       <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} pointerEvents="none">
         <BlurView intensity={intensity} tint="light" style={StyleSheet.absoluteFill} />
         <LinearGradient
-          colors={['rgba(255,255,255,0.72)', 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0.34)']}
+          colors={['rgba(255,255,255,0.82)', 'rgba(255,255,255,0.45)', 'rgba(244,246,255,0.6)']}
           locations={[0, 0.55, 1]}
           style={StyleSheet.absoluteFill}
         />
@@ -90,7 +90,7 @@ export function GlassButton({
   danger?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  if (active) return <AquaButton label={label} onPress={onPress} style={style} />;
+  if (active) return <PrimaryButton label={label} onPress={onPress} style={style} />;
   return (
     <Bouncy onPress={onPress} style={style}>
       <Glass radius={999} style={styles.pill}>
@@ -100,8 +100,8 @@ export function GlassButton({
   );
 }
 
-/** The Frutiger Aero glossy aqua button: blue gel, white gloss on the top half. */
-export function AquaButton({
+/** Primary action: a glossy black pill, like a 2000s device button, finished the Apple way. */
+export function PrimaryButton({
   label,
   onPress,
   style,
@@ -113,19 +113,12 @@ export function AquaButton({
   big?: boolean;
 }) {
   return (
-    <Bouncy onPress={onPress} style={[styles.aquaShadow, style]}>
-      <View style={[styles.aqua, big && styles.aquaBig]}>
-        <LinearGradient
-          colors={['#7FD8FF', '#2AA8F5', '#0A7FE0', '#38B6FF']}
-          locations={[0, 0.45, 0.8, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          colors={['rgba(255,255,255,0.85)', 'rgba(255,255,255,0.15)']}
-          style={styles.aquaGloss}
-        />
-        <View style={styles.aquaRim} />
-        <Text style={[styles.aquaLabel, big && { fontSize: 17 }]}>{label}</Text>
+    <Bouncy onPress={onPress} style={[styles.primaryShadow, style]}>
+      <View style={[styles.primary, big && styles.primaryBig]}>
+        <LinearGradient colors={['#3A3D45', '#16171B', '#0B0B0D']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.02)']} style={styles.primaryGloss} />
+        <View style={styles.primaryRim} />
+        <Text style={[styles.primaryLabel, big && { fontSize: 16 }]}>{label}</Text>
       </View>
     </Bouncy>
   );
@@ -144,8 +137,8 @@ export function GlassIcon({ icon, onPress, size = 46, label }: { icon: string; o
 
 const styles = StyleSheet.create({
   shadow: {
-    shadowColor: '#0B3D6B',
-    shadowOpacity: 0.18,
+    shadowColor: '#1B2330',
+    shadowOpacity: 0.14,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
   },
@@ -153,14 +146,14 @@ const styles = StyleSheet.create({
   specular: { position: 'absolute', top: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.95)' },
   pill: { paddingHorizontal: 18, paddingVertical: 11 },
   label: { fontSize: 15, fontWeight: '600', color: colors.ink, letterSpacing: -0.2 },
-  aquaShadow: {
+  primaryShadow: {
     borderRadius: 999,
-    shadowColor: '#0A7FE0',
-    shadowOpacity: 0.45,
-    shadowRadius: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
   },
-  aqua: {
+  primary: {
     borderRadius: 999,
     overflow: 'hidden',
     paddingHorizontal: 20,
@@ -168,16 +161,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  aquaBig: { paddingHorizontal: 28, paddingVertical: 15 },
-  aquaGloss: { position: 'absolute', left: 4, right: 4, top: 2, height: '50%', borderRadius: 999 },
-  aquaRim: { ...StyleSheet.absoluteFill, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
-  aquaLabel: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#fff',
-    letterSpacing: -0.2,
-    textShadowColor: 'rgba(0,60,120,0.45)',
-    textShadowRadius: 3,
-    textShadowOffset: { width: 0, height: 1 },
-  },
+  primaryBig: { paddingHorizontal: 26, paddingVertical: 15 },
+  primaryGloss: { position: 'absolute', left: 3, right: 3, top: 1, height: '50%', borderRadius: 999 },
+  primaryRim: { ...StyleSheet.absoluteFill, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  primaryLabel: { fontSize: 15, fontWeight: '600', color: '#fff', letterSpacing: -0.2 },
 });

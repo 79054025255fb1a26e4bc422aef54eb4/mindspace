@@ -35,8 +35,8 @@ const item = (
   };
 };
 
-/** A fresh brain is empty: just the Frutiger Aero world, waiting for you. */
-export const defaultBrain: Brain = { items: [] };
+/** A fresh brain is an empty white room, waiting for you. */
+export const defaultBrain: Brain = { size: 'M', items: [] };
 
 type Spot = [Format, number, number, number, number, Item['shape']];
 
@@ -45,28 +45,29 @@ const layouts: Spot[][] = [
   [
     ['portrait', -18, 4.5, 1.9, 1.6, 'rounded'],
     ['square', 14, 3, 1.5, 0.9, 'round'],
-    ['landscape', 4, 9, 2.6, 2.4, 'rounded'],
+    ['landscape', 4, 5, 2.3, 2.0, 'rounded'],
     ['portrait', 70, 5, 1.7, 1.4, 'arch'],
     ['square', -95, 4, 1.4, 1.1, 'rounded'],
-    ['landscape', 180, 7, 2.2, 2.2, 'rect'],
+    ['landscape', 180, 4.5, 2.0, 2.0, 'rect'],
   ],
   [
-    ['landscape', 0, 6, 2.3, 2.0, 'rounded'],
+    ['landscape', 0, 5, 2.3, 2.0, 'rounded'],
     ['portrait', -30, 2.8, 1.4, 0.9, 'arch'],
     ['square', 32, 4, 1.2, 0.8, 'round'],
-    ['portrait', 120, 6, 2.0, 1.8, 'rounded'],
+    ['portrait', 120, 5, 2.0, 1.8, 'rounded'],
     ['square', -150, 5, 1.6, 1.2, 'round'],
   ],
   [
     ['square', -25, 3, 1.5, 0.8, 'rounded'],
     ['square', 0, 5, 1.8, 1.2, 'rounded'],
-    ['square', 25, 8, 2.3, 1.8, 'rounded'],
+    ['square', 25, 5, 2.1, 1.5, 'rounded'],
     ['portrait', 90, 4, 1.6, 1.3, 'arch'],
-    ['landscape', -90, 6, 2.0, 1.8, 'rounded'],
+    ['landscape', -90, 5, 2.0, 1.8, 'rounded'],
   ],
 ];
 
 const brainOf = (key: string, layout: number): Brain => ({
+  size: 'M',
   items: layouts[layout].map(([f, ang, d, h, s, sh], i) => item(`${key}${i}`, f, ang, d, h, s, sh)),
 });
 

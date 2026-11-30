@@ -2,32 +2,29 @@ import { DeviceMotion } from 'expo-sensors';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { GestureResponderEvent, PanResponder, StyleSheet, View, ViewStyle } from 'react-native';
 import {
-  BUBBLES,
-  bubbleAt,
   CameraTarget,
   cameraFor,
   clamp,
-  DOLLY_MAX,
-  DOLLY_MIN,
   fromPolar,
+  maxDist,
   newTarget,
   PITCH_MAX,
   PITCH_MIN,
   polar,
   project,
   viewParams,
+  walkLimit,
 } from '../scene';
 import { PagerContext } from '../store';
 import { Brain, formatRatio, Item } from '../types';
-import { AeroSky } from './AeroSky';
-import { Bubble } from './Bubble';
 import { tap } from './Glass';
 import { CutPreview } from './ImageEditor';
+import { RoomBackdrop } from './RoomBackdrop';
 
 /**
  * - feed: drag sideways to look around 360°, tap = onPress, vertical drag scrolls the feed.
  * - view: drag to look around (and up/down a bit), pinch to walk forward.
- * - edit: same, plus tap selects an image (or pops a bubble) and dragging a selected image moves it.
+ * - edit: same, plus tap selects an image and dragging a selected image moves it.
  */
 export type BrainViewMode = 'feed' | 'view' | 'edit';
 
@@ -50,7 +47,7 @@ type Props = {
   style?: ViewStyle;
   /** When false the view is a still frame: no tilt, no animation (off-screen posts). */
   live?: boolean;
-  /** Arrival animation: you "spawn" looking at the sky and float down to the horizon. */
+  /** Arrival animation: you "spawn" looking at the ceiling and settle on the room. */
   spawn?: boolean;
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
@@ -84,8 +81,10 @@ export function BrainView({
   const eased = useRef<CameraTarget>(
     spawn ? { yaw: target.current!.yaw - 0.7, pitch: 0.75, dolly: -1.5, spin: 0 } : { ...target.current! },
   );
-  const [frame, setFrame] = useState({ cam: cameraFor(eased.current, tilt.current), t: 0 });
+  const [frame, setFrame] = useState({ cam: cameraFor(eased.current, tilt.current, brain), t: 0 });
   const t0 = useRef(Date.now());
+  const brainRef = useRef(brain);
+  brainRef.current = brain;
   const grabbing = useRef(false);
 
   useEffect(() => {
@@ -104,7 +103,7 @@ export function BrainView({
       e.yaw += (tg.yaw - e.yaw) * k;
       e.pitch += (tg.pitch - e.pitch) * k;
       e.dolly += (tg.dolly - e.dolly) * k;
-      setFrame({ cam: cameraFor(e, tilt.current), t });
+      setFrame({ cam: cameraFor(e, tilt.current, brainRef.current), t });
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
@@ -143,17 +142,12 @@ export function BrainView({
   if (!seen.current) seen.current = new Map(brain.items.map((i) => [i.id, -10]));
   for (const it of brain.items) if (!seen.current.has(it.id)) seen.current.set(it.id, frame.t);
 
-  // Popped bubbles: id → time popped. They come back a few seconds later.
-  const popped = useRef(new Map<number, number>());
-
   // While dragging an image we render a local copy and only save on release.
   const [dragPos, setDragPos] = useState<{ id: string; pos: [number, number, number] } | null>(null);
 
   const { cam, t } = frame;
 
-  type Drawable =
-    | { kind: 'item'; item: Item; depth: number; left: number; top: number; w: number; h: number }
-    | { kind: 'bubble'; id: number; depth: number; left: number; top: number; size: number; burst: number };
+  type Drawable = { kind: 'item'; item: Item; depth: number; left: number; top: number; w: number; h: number };
 
   const drawables = useMemo(() => {
     const out: Drawable[] = [];
@@ -170,22 +164,6 @@ export function BrainView({
       if (p.x + w < -50 || p.x - w > v.w + 50) continue;
       out.push({ kind: 'item', item: it, depth: p.depth, left: p.x - w / 2, top: p.y - h / 2, w, h });
     }
-    for (const b of BUBBLES) {
-      const pt = popped.current.get(b.id);
-      let burst = 0;
-      if (pt !== undefined) {
-        const since = t - pt;
-        if (since < 0.3) burst = since / 0.3 + 0.001;
-        else if (since < 4) continue;
-        else popped.current.delete(b.id);
-      }
-      const pos = bubbleAt(b, t);
-      const p = project(v, cam, pos[0], pos[1], pos[2]);
-      if (!p) continue;
-      const size = b.r * 2 * p.k;
-      if (p.x + size < 0 || p.x - size > v.w || size < 2) continue;
-      out.push({ kind: 'bubble', id: b.id, depth: p.depth, left: p.x - size / 2, top: p.y - size / 2, size, burst });
-    }
     return out.sort((a, b) => b.depth - a.depth); // far first
   }, [brain.items, dragPos, v, cam, t]);
 
@@ -198,9 +176,7 @@ export function BrainView({
     const ds = live2.current.drawables;
     for (let i = ds.length - 1; i >= 0; i--) {
       const d = ds[i];
-      if (d.kind === 'item' && x >= d.left && x <= d.left + d.w && y >= d.top && y <= d.top + d.h) return d;
-      if (d.kind === 'bubble' && !d.burst && Math.hypot(x - (d.left + d.size / 2), y - (d.top + d.size / 2)) < d.size / 2)
-        return d;
+      if (x >= d.left && x <= d.left + d.w && y >= d.top && y <= d.top + d.h) return d;
     }
     return null;
   };
@@ -238,7 +214,8 @@ export function BrainView({
           const dist = touchDistance(e);
           if (dist > 0 && m !== 'feed') {
             if (s.dist === 0) s.dist = dist;
-            tg.dolly = clamp(s.dolly + (dist - s.dist) * 0.012, DOLLY_MIN, DOLLY_MAX);
+            const lim = walkLimit(live2.current.brain);
+            tg.dolly = clamp(s.dolly + (dist - s.dist) * 0.012, -lim, lim);
             return;
           }
           if (s.item) {
@@ -246,8 +223,9 @@ export function BrainView({
             const it = s.item;
             const { az, dist: r } = polar(it.pos);
             const naz = az + g.dx / s.k / Math.max(0.5, r);
-            const ny = clamp(it.pos[1] - g.dy / s.k, -0.5, 6);
-            setDragPos({ id: it.id, pos: fromPolar(naz, r, ny) });
+            const room = live2.current.brain;
+            const ny = clamp(it.pos[1] - g.dy / s.k, it.size / 2, 4.2);
+            setDragPos({ id: it.id, pos: fromPolar(naz, Math.min(r, maxDist(room, naz)), ny) });
             return;
           }
           // Content follows the finger.
@@ -274,15 +252,10 @@ export function BrainView({
             l.onPress?.();
             return;
           }
-          const hit = pick(e.nativeEvent.locationX, e.nativeEvent.locationY);
-          if (hit?.kind === 'bubble') {
-            popped.current.set(hit.id, l.t);
-            tap('light');
-            return;
-          }
           if (l.mode === 'edit') {
-            if (hit?.kind === 'item') tap('select');
-            l.onSelect?.(hit?.kind === 'item' ? hit.item.id : null);
+            const hit = pick(e.nativeEvent.locationX, e.nativeEvent.locationY);
+            if (hit) tap('select');
+            l.onSelect?.(hit ? hit.item.id : null);
           }
         },
         onPanResponderTerminate: () => {
@@ -296,19 +269,13 @@ export function BrainView({
   );
 
   return (
-    <View style={[{ width, height, overflow: 'hidden', backgroundColor: '#8FD3F7' }, style]} {...responder.panHandlers}>
-      <AeroSky v={v} cam={cam} />
-      {drawables.map((d) =>
-        d.kind === 'item' ? (
-          <View key={d.item.id} pointerEvents="none" style={[styles.abs, { left: d.left, top: d.top }]}>
-            <CutPreview item={d.item} width={d.w} outline={d.item.id === selectedId} gloss />
-          </View>
-        ) : (
-          <View key={`b${d.id}`} pointerEvents="none" style={[styles.abs, { left: d.left, top: d.top }]}>
-            <Bubble size={d.size} burst={d.burst} />
-          </View>
-        ),
-      )}
+    <View style={[{ width, height, overflow: 'hidden', backgroundColor: '#F2F2F0' }, style]} {...responder.panHandlers}>
+      <RoomBackdrop v={v} cam={cam} brain={brain} />
+      {drawables.map((d) => (
+        <View key={d.item.id} pointerEvents="none" style={[styles.abs, { left: d.left, top: d.top }]}>
+          <CutPreview item={d.item} width={d.w} outline={d.item.id === selectedId} gloss />
+        </View>
+      ))}
     </View>
   );
 }

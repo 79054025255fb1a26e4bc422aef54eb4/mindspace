@@ -1,11 +1,11 @@
 # Mindspace — viens dans ma tête 🧠
 
-App d'inspiration visuelle, **un MySpace en 3D Frutiger Aero, clean comme Apple**. Ton **cerveau** est un monde à 360° autour de toi (ciel, nuages, collines, bulles) où tes images flottent à différentes distances. Le feed montre les cerveaux des autres comme des posts, et un globe permet d'aller visiter ceux du monde entier.
+App d'inspiration visuelle : **un MySpace moderne, rétro-futuriste, avec la finition d'Apple**. Ton **cerveau** est une salle blanche que tu regardes à 360° autour de toi, où tes images flottent à différentes distances. Le feed montre les cerveaux des autres comme des posts, et un globe permet d'aller visiter ceux du monde entier.
 
 ```
    ⬅ LE MONDE          |       ACCUEIL         |   MON CERVEAU ➡
- globe qui tourne,     |  feed des cerveaux    |  ton monde à 360° :
- cerveaux des gens     |  des autres (posts)   |  images, bulles, ciel
+ globe qui tourne,     |  feed des cerveaux    |  ta salle blanche
+ cerveaux des gens     |  des autres (posts)   |  à 360°, tes images
 ```
 
 > Prototype : les gens sur le globe et dans le feed sont des données factices. Ton cerveau est sauvegardé sur ton téléphone.
@@ -39,12 +39,12 @@ Pour l'ouvrir dans le navigateur à la place : `npx expo start --web`.
 
 - **Navigation 3 écrans** : swipe gauche/droite, ou les onglets en verre en haut. L'app s'ouvre sur l'accueil.
 - **Accueil** : les cerveaux des autres, chacun dans un post carré (pseudo + lieu). Glisse de côté dans le carré ou penche le téléphone pour regarder autour à 360°, touche pour le visiter en plein écran.
-- **Mon cerveau** : ton monde Frutiger Aero à 360°.
+- **Mon cerveau** : ta salle blanche à 360°.
   - Arrivée animée, et une carte d'accueil quand ton cerveau est vide.
   - Glisse pour tourner (avec de l'élan), un peu vers le haut ou le bas, pince pour avancer, penche le téléphone pour la parallaxe.
   - **+ Image** : choisis une photo, recadre-la et découpe-la (droit, arrondi, rond, arche), elle apparaît devant toi.
   - Touche une image : glisse-la pour la faire tourner autour de toi, curseurs **Distance** et **Taille**, **Découper**, **Retirer**.
-  - Les images flottent, les bulles montent, et tu peux les éclater en les touchant.
+  - **Taille** de la salle : petite, moyenne, grande.
 - **Le monde** : globe qui tourne, touche un point → le globe vole jusqu'à la personne et montre son cerveau.
 
 > Note : dans un cerveau, glisser de côté fait tourner la vue. Pour changer d'écran, utilise les onglets en haut ou swipe en dehors du carré.
@@ -54,8 +54,8 @@ Pour l'ouvrir dans le navigateur à la place : `npx expo start --web`.
 ```
 App.tsx                    pager 3 écrans + onglets
 src/screens/               WorldScreen, FeedScreen, BrainScreen
-src/components/            BrainView (vue 360° + gestes), AeroSky (décor), Bubble, Glass (UI verre/aqua), BrainPost, BrainViewer, ImageEditor, Slider
-src/scene.ts               moteur 360° 2.5D : caméra, projection, décor
+src/components/            BrainView (vue 360° + gestes), RoomBackdrop (la salle), Glass (UI verre), BrainPost, BrainViewer, ImageEditor, Slider
+src/scene.ts               moteur 360° 2.5D : caméra, projection, salle
 src/cut.ts                 formes de découpe des images
 src/store.tsx              état de « mon cerveau » + sauvegarde locale
 src/data/mock.ts           fausses personnes et leurs cerveaux

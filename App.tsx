@@ -97,8 +97,8 @@ export default function App() {
                 >
                   {page === i && (
                     <LinearGradient
-                      colors={['#8EDBFF', '#2AA8F5', '#0A84E8']}
-                      locations={[0, 0.55, 1]}
+                      colors={['#3A3D45', '#16171B', '#0B0B0D']}
+                      locations={[0, 0.5, 1]}
                       style={[StyleSheet.absoluteFill, styles.tabOn]}
                     />
                   )}
@@ -127,14 +127,8 @@ const styles = StyleSheet.create({
     top: 1,
     height: '48%',
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.45)',
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
-  tabText: { fontSize: 13, color: '#3F5164', fontWeight: '600' },
-  tabTextOn: {
-    color: '#fff',
-    fontWeight: '700',
-    textShadowColor: 'rgba(0,60,120,0.45)',
-    textShadowRadius: 3,
-    textShadowOffset: { width: 0, height: 1 },
-  },
+  tabText: { fontSize: 13, color: '#5A606B', fontWeight: '600' },
+  tabTextOn: { color: '#fff', fontWeight: '600' },
 });

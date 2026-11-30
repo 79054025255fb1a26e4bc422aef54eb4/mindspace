@@ -64,10 +64,10 @@ export function Slider({
 
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  label: { width: 72, fontSize: 13, color: '#3F5164', fontWeight: '600' },
+  label: { width: 72, fontSize: 13, color: '#5A606B', fontWeight: '600' },
   hit: { flex: 1, height: 32, justifyContent: 'center' },
   track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.7)', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,60,120,0.15)' },
-  fill: { height: 6, backgroundColor: '#1E9BF0' },
+  fill: { height: 6, backgroundColor: '#16171B' },
   knob: {
     position: 'absolute',
     width: 22,
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.95)',
-    shadowColor: '#0A5A9A',
+    shadowColor: '#000',
     shadowOpacity: 0.3,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },

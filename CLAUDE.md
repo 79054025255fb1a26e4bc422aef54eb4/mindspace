@@ -5,29 +5,30 @@ Lis aussi `AGENTS.md` (règles Expo : utiliser `npx expo install`, vérifier la 
 ## Vision
 App mobile d'inspiration visuelle. Slogan : **« viens dans ma tête »**. On construit un endroit où on a envie d'inviter quelqu'un pour lui montrer comment on pense.
 
-**Vibe : un MySpace en 3D, Frutiger Aero, mais aussi clean qu'Apple.**
+**Vibe : un MySpace moderne tel qu'on l'imaginait dans les années 2000 — rétro-futuriste — mais avec la finition d'Apple : futuriste, logique, pertinent, clean, facile à prendre en main.** Frutiger Aero / Y2K = une *inspiration d'ambiance*, **pas des visuels littéraux** (pas de ciel, bulles, herbe, aqua saturé).
 
-Vocabulaire : le **cerveau** = le monde de quelqu'un. C'est un monde **à 360° autour de soi**, rendu en **2.5D** (pas de moteur 3D, choix assumé) : ciel bleu, soleil, nuages, collines vertes, bulles de savon. Les images flottent dedans à différentes distances.
+Vocabulaire : le **cerveau** = une **salle blanche** dans laquelle on se tient au centre et qu'on regarde **à 360°**, rendue en **2.5D** (pas de moteur 3D, choix assumé). Les images flottent dedans à différentes distances.
 
 Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture sur l'écran du milieu :
 - **Gauche — Le monde** : globe qu'on fait tourner, points = cerveaux des gens. Toucher un point zoome et ouvre son cerveau. Les gens choisissent un point qu'ils aiment dans une zone autour d'eux : **jamais de position exacte**, ne jamais stocker la vraie géoloc côté serveur.
 - **Centre — Accueil** : feed vertical (comme Insta) qui montre **uniquement les cerveaux des autres**, chacun comme un post carré avec juste le pseudo et la localisation en haut. Dans le carré on regarde autour de soi à 360° (comme une photo 360° Facebook), au doigt ou en penchant le téléphone. Plus tard : un switch tout en haut pour passer de « cerveaux » à « images » ou « images découpées ».
-- **Droite — Mon cerveau** : son propre monde.
-  - Caméra : tour complet à 360°, un peu vers le haut/bas, élan quand on lance, pincer pour avancer, inclinaison du téléphone = petit déplacement (parallaxe).
-  - Arrivée animée (« spawn ») : on arrive en regardant le ciel puis on redescend vers l'horizon, message « Bienvenue dans ton cerveau ».
-  - Cerveau vide = juste le paysage Frutiger Aero + une carte d'accueil pour ajouter sa première image.
-  - Images : placées devant soi, à déplacer autour de soi, curseurs distance et taille, recadrage et découpe (droit/arrondi/rond/arche).
-  - Ludique : les images flottent doucement, on peut éclater les bulles, retours haptiques, apparition avec rebond.
-  - **Plus de choix de couleur ni de taille de pièce** (retirés à la demande).
+- **Droite — Mon cerveau** : sa propre salle blanche.
+  - Caméra : tour complet à 360°, un peu vers le haut/bas, élan quand on lance, pincer pour avancer (sans traverser les murs), inclinaison du téléphone = petit déplacement (parallaxe).
+  - Salle : murs blancs légèrement nuancés, grille fine au sol, panneau lumineux au plafond, fine bande LED en bas des murs (seule touche de couleur).
+  - Arrivée animée (« spawn ») : on arrive en regardant le plafond puis on se pose, message « Connexion établie · Bienvenue dans ton cerveau ».
+  - Cerveau vide = la salle + une carte d'accueil pour ajouter sa première image.
+  - Images : placées devant soi, à faire tourner autour de soi, curseurs distance (limitée par les murs) et taille, recadrage et découpe (droit/arrondi/rond/arche).
+  - Taille de la salle : petite / moyenne / grande. **Pas de choix de couleur** (retiré à la demande).
+  - Ludique : images qui flottent doucement, apparition avec rebond, retours haptiques, boutons qui rebondissent.
 
-UI : boutons et panneaux en **verre** façon Apple (flou, reflet, liseré blanc), et boutons **aqua** brillants façon Frutiger Aero pour les actions principales (`src/components/Glass.tsx`).
+UI (`src/components/Glass.tsx`) : panneaux et boutons en **verre** façon Apple (flou, reflet, liseré blanc), actions principales en **pilule noire brillante** (bouton d'appareil des années 2000, fini Apple). Petites étiquettes techniques en **monospace majuscules** (`label` dans `src/theme.ts`). Une seule couleur d'accent (`accent`, bleu électrique doux), utilisée avec parcimonie.
 
 Monétisation prévue : freemium, abonnement pour les vidéos.
 
 ## Stack
 - Expo (SDK 58) + React Native + TypeScript, doit tourner dans **Expo Go** (pas de module natif hors Expo Go sans en parler d'abord).
-- Moteur 360° 2.5D maison dans `src/scene.ts` : caméra (yaw/pitch/dolly + inclinaison), projection, décor (soleil, nuages, collines périodiques sur 360°, bulles). Le décor est à l'infini (suit seulement la rotation), les images et bulles sont des cartes face caméra, triées de la plus lointaine à la plus proche.
-- Décor dessiné dans `src/components/AeroSky.tsx` (react-native-svg, ids de dégradés uniques par instance), bulles dans `Bubble.tsx`, rendu + gestes dans `BrainView.tsx`.
+- Moteur 360° 2.5D maison dans `src/scene.ts` : caméra (yaw/pitch/dolly + inclinaison), projection, faces de la salle et lignes découpées contre le plan de la caméra (correct à tous les angles). Les images sont des cartes face caméra, triées de la plus lointaine à la plus proche.
+- Salle dessinée dans `src/components/RoomBackdrop.tsx` (react-native-svg), rendu + gestes dans `BrainView.tsx`.
 - Découpe des images : `src/cut.ts` (rayons des coins), partagée entre l'éditeur et la scène.
 - `expo-sensors` (inclinaison), `expo-blur` + `expo-linear-gradient` (verre), `expo-haptics` (vibrations). Seule la page visible est animée (`page` dans `PagerContext`).
 - Globe : `d3-geo` + `react-native-svg` + `world-atlas`.

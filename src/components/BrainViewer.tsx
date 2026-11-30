@@ -1,8 +1,8 @@
 import React, { useRef } from 'react';
 import { Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { CameraTarget, clamp, DOLLY_MAX, DOLLY_MIN, newTarget } from '../scene';
+import { CameraTarget, clamp, newTarget, walkLimit } from '../scene';
 import { Glass, GlassIcon } from './Glass';
-import { colors } from '../theme';
+import { colors, label } from '../theme';
 import { Person } from '../types';
 import { BrainView } from './BrainView';
 
@@ -12,7 +12,8 @@ export function BrainViewer({ person, onClose }: { person: Person | null; onClos
   const cam = useRef<CameraTarget>(newTarget());
   if (!person) return null;
   const walk = (m: number) => {
-    cam.current.dolly = clamp(cam.current.dolly + m, DOLLY_MIN, DOLLY_MAX);
+    const lim = walkLimit(person!.brain);
+    cam.current.dolly = clamp(cam.current.dolly + m, -lim, lim);
   };
   return (
     <Modal visible animationType="fade" onRequestClose={onClose}>
@@ -35,7 +36,7 @@ export function BrainViewer({ person, onClose }: { person: Person | null; onClos
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#8FD3F7' },
+  screen: { flex: 1, backgroundColor: '#F2F2F0' },
   top: {
     position: 'absolute',
     top: 54,
@@ -47,6 +48,6 @@ const styles = StyleSheet.create({
   },
   who: { paddingHorizontal: 16, paddingVertical: 9 },
   name: { fontSize: 17, fontWeight: '700', color: colors.ink },
-  place: { fontSize: 13, color: '#4A5A6A' },
+  place: { ...label, marginTop: 2 },
   zoom: { position: 'absolute', bottom: 44, alignSelf: 'center', flexDirection: 'row', gap: 12 },
 });
