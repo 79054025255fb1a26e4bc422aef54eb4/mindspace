@@ -1,21 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { defaultBrain } from './data/mock';
-import { Brain, Tile, TileFormat, Zone } from './types';
+import { Brain, Item, RoomSize } from './types';
 
-const KEY = 'mindspace.brain.v1';
+const KEY = 'mindspace.brain.v2';
 
-const uid = () => Math.random().toString(36).slice(2, 10);
+export const uid = () => Math.random().toString(36).slice(2, 10);
 
 type BrainStore = {
   brain: Brain;
   ready: boolean;
-  addTile: (zoneId: string, uri: string, format?: TileFormat) => void;
-  updateTile: (zoneId: string, tile: Tile) => void;
-  removeTile: (zoneId: string, tileId: string) => void;
-  addZone: (name: string) => Zone;
-  renameZone: (zoneId: string, name: string) => void;
-  removeZone: (zoneId: string) => void;
+  setColor: (color: string) => void;
+  setSize: (size: RoomSize) => void;
+  addItem: (item: Item) => void;
+  updateItem: (item: Item) => void;
+  removeItem: (id: string) => void;
 };
 
 const Ctx = createContext<BrainStore | null>(null);
@@ -36,34 +35,17 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
     if (ready) AsyncStorage.setItem(KEY, JSON.stringify(brain)).catch(() => {});
   }, [brain, ready]);
 
-  const mapZone = useCallback(
-    (zoneId: string, fn: (z: Zone) => Zone) =>
-      setBrain((b) => ({ zones: b.zones.map((z) => (z.id === zoneId ? fn(z) : z)) })),
-    [],
-  );
-
   const value = useMemo<BrainStore>(
     () => ({
       brain,
       ready,
-      addTile: (zoneId, uri, format = 'square') =>
-        mapZone(zoneId, (z) => ({
-          ...z,
-          tiles: [{ id: uid(), uri, format, scale: 1, x: 0, y: 0 }, ...z.tiles],
-        })),
-      updateTile: (zoneId, tile) =>
-        mapZone(zoneId, (z) => ({ ...z, tiles: z.tiles.map((t) => (t.id === tile.id ? tile : t)) })),
-      removeTile: (zoneId, tileId) =>
-        mapZone(zoneId, (z) => ({ ...z, tiles: z.tiles.filter((t) => t.id !== tileId) })),
-      addZone: (name) => {
-        const zone: Zone = { id: uid(), name, tiles: [] };
-        setBrain((b) => ({ zones: [...b.zones, zone] }));
-        return zone;
-      },
-      renameZone: (zoneId, name) => mapZone(zoneId, (z) => ({ ...z, name })),
-      removeZone: (zoneId) => setBrain((b) => ({ zones: b.zones.filter((z) => z.id !== zoneId) })),
+      setColor: (color) => setBrain((b) => ({ ...b, color })),
+      setSize: (size) => setBrain((b) => ({ ...b, size })),
+      addItem: (item) => setBrain((b) => ({ ...b, items: [...b.items, item] })),
+      updateItem: (item) => setBrain((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? item : i)) })),
+      removeItem: (id) => setBrain((b) => ({ ...b, items: b.items.filter((i) => i.id !== id) })),
     }),
-    [brain, ready, mapZone],
+    [brain, ready],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -75,7 +57,7 @@ export function useBrain() {
   return v;
 }
 
-/** Lets a screen temporarily lock the horizontal swipe (e.g. while spinning the globe). */
+/** Lets a screen temporarily lock the horizontal swipe (e.g. while turning a 3D view). */
 export const PagerContext = createContext<{ setSwipeEnabled: (on: boolean) => void }>({
   setSwipeEnabled: () => {},
 });

@@ -17,12 +17,12 @@ import { WorldScreen } from './src/screens/WorldScreen';
 import { BrainProvider, PagerContext } from './src/store';
 import { colors } from './src/theme';
 
-const PAGES = ['Monde', 'Accueil', 'Ma tête'] as const;
+const PAGES = ['Monde', 'Accueil', 'Cerveau'] as const;
 const HOME = 1;
 
 /**
  * Three screens side by side, Snapchat-style:
- *   ← Le monde | Accueil (feed) | Ma tête →
+ *   ← Le monde | Accueil (feed) | Mon cerveau →
  * The app opens on the feed in the middle.
  */
 export default function App() {

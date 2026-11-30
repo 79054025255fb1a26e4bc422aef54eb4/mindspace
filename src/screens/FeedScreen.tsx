@@ -1,19 +1,26 @@
-import React, { useState } from 'react';
-import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { BrainFrame } from '../components/BrainFrame';
-import { ZoneRoom } from '../components/ZoneRoom';
+import React, { useRef, useState } from 'react';
+import { FlatList, StyleSheet, useWindowDimensions, View, ListViewToken } from 'react-native';
+import { BrainPost } from '../components/BrainPost';
+import { BrainViewer } from '../components/BrainViewer';
 import { people } from '../data/mock';
-import { colors, type } from '../theme';
-import { Zone } from '../types';
+import { colors } from '../theme';
+import { Person } from '../types';
 
 /**
- * Center screen: a vertical feed of other people's heads.
- * Later: a switch at the top to choose between "têtes" and "images / images recadrées".
+ * Center screen: a vertical feed of other people's brains, each one shown like a post.
+ * Drag sideways inside a post to look around, tap to visit full screen.
+ * Later: a switch at the top for "cerveaux" / "images" / "images découpées".
  */
 export function FeedScreen() {
   const { width } = useWindowDimensions();
-  const [zone, setZone] = useState<Zone | null>(null);
+  const [visible, setVisible] = useState<Set<string>>(new Set([people[0].id]));
+  const [open, setOpen] = useState<Person | null>(null);
   const cardW = Math.min(width, 560) - 32;
+
+  // Only posts on screen get a live 3D view.
+  const onViewable = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+    setVisible(new Set(viewableItems.map((v) => (v.item as Person).id)));
+  }).current;
 
   return (
     <View style={styles.screen}>
@@ -22,31 +29,28 @@ export function FeedScreen() {
         keyExtractor={(p) => p.id}
         contentContainerStyle={{ paddingTop: 110, paddingBottom: 60, alignItems: 'center' }}
         showsVerticalScrollIndicator={false}
+        viewabilityConfig={{ itemVisiblePercentThreshold: 40 }}
+        onViewableItemsChanged={onViewable}
+        windowSize={3}
         renderItem={({ item }) => (
-          <View style={[styles.card, { width: cardW }]}>
-            <View style={styles.meta}>
-              <View style={styles.avatar} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.author}>{item.name}</Text>
-                <Text style={type.caption}>
-                  {item.place} · {item.brain.zones.length} zones
-                </Text>
-              </View>
-            </View>
-            <BrainFrame brain={item.brain} width={cardW} onOpenZone={setZone} />
+          <View style={styles.card}>
+            <BrainPost
+              name={item.name}
+              place={item.place}
+              brain={item.brain}
+              width={cardW}
+              active={visible.has(item.id) && !open}
+              onOpen={() => setOpen(item)}
+            />
           </View>
         )}
       />
-
-      {zone && <ZoneRoom readOnlyZone={zone} onClose={() => setZone(null)} />}
+      <BrainViewer person={open} onClose={() => setOpen(null)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  card: { marginBottom: 40 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-  avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.line },
-  author: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  card: { marginBottom: 36 },
 });

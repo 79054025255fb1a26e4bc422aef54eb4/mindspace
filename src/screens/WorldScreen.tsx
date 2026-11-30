@@ -5,7 +5,6 @@ import {
   Modal,
   PanResponder,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -14,12 +13,12 @@ import {
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { feature } from 'topojson-client';
 import landTopo from 'world-atlas/land-110m.json';
-import { BrainFrame } from '../components/BrainFrame';
-import { ZoneRoom } from '../components/ZoneRoom';
+import { BrainPost } from '../components/BrainPost';
+import { BrainViewer } from '../components/BrainViewer';
 import { people } from '../data/mock';
 import { PagerContext } from '../store';
 import { colors, radius, type } from '../theme';
-import { Person, Zone } from '../types';
+import { Person } from '../types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const land = feature(landTopo as any, (landTopo as any).objects.land) as any;
@@ -138,7 +137,7 @@ export function WorldScreen() {
     <View style={styles.screen}>
       <View style={styles.header}>
         <Text style={type.title}>Le monde</Text>
-        <Text style={type.caption}>{people.length} têtes à visiter · fais tourner, touche un point</Text>
+        <Text style={type.caption}>{people.length} cerveaux à visiter · fais tourner, touche un point</Text>
       </View>
 
       <View
@@ -197,25 +196,28 @@ export function WorldScreen() {
 
 function PersonSheet({ person, onClose }: { person: Person | null; onClose: () => void }) {
   const { width } = useWindowDimensions();
-  const [zone, setZone] = useState<Zone | null>(null);
-  const frameW = Math.min(width, 560) - 32;
+  const [visiting, setVisiting] = useState(false);
+  const postW = Math.min(width, 560) - 32;
   if (!person) return null;
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={() => {}}>
           <View style={styles.grip} />
-          <ScrollView contentContainerStyle={{ alignItems: 'center', paddingBottom: 40 }}>
-            <View style={{ width: frameW, marginBottom: 14 }}>
-              <Text style={type.caption}>Bienvenue dans la tête de</Text>
-              <Text style={type.title}>{person.name}</Text>
-              <Text style={type.caption}>{person.place}</Text>
-            </View>
-            <BrainFrame brain={person.brain} width={frameW} onOpenZone={setZone} />
-          </ScrollView>
+          <View style={{ alignItems: 'center', paddingBottom: 40 }}>
+            {!visiting && (
+              <BrainPost
+                name={person.name}
+                place={person.place}
+                brain={person.brain}
+                width={postW}
+                onOpen={() => setVisiting(true)}
+              />
+            )}
+          </View>
         </Pressable>
       </Pressable>
-      {zone && <ZoneRoom readOnlyZone={zone} onClose={() => setZone(null)} />}
+      <BrainViewer person={visiting ? person : null} onClose={() => setVisiting(false)} />
     </Modal>
   );
 }
