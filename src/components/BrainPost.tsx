@@ -32,7 +32,7 @@ export function BrainPost({
           <Text style={styles.place}>{place}</Text>
         </View>
       </View>
-      <View style={[styles.square, { width, height: width, backgroundColor: brain.color }]}>
+      <View style={[styles.square, { width, height: width }]}>
         <BrainView brain={brain} width={width} height={width} mode="feed" live={active} onPress={onOpen} />
       </View>
     </View>
@@ -44,5 +44,5 @@ const styles = StyleSheet.create({
   avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.line },
   name: { fontSize: 15, fontWeight: '600', color: colors.ink },
   place: { fontSize: 13, color: colors.muted },
-  square: { borderRadius: radius.md, overflow: 'hidden' },
+  square: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#8FD3F7' },
 });

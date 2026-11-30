@@ -1,6 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme';
 
 /** Minimal slider (no native dependency). */
 export function Slider({
@@ -65,10 +64,10 @@ export function Slider({
 
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  label: { width: 84, fontSize: 13, color: colors.muted },
+  label: { width: 72, fontSize: 13, color: '#3F5164', fontWeight: '600' },
   hit: { flex: 1, height: 32, justifyContent: 'center' },
-  track: { height: 4, borderRadius: 2, backgroundColor: colors.line, overflow: 'hidden' },
-  fill: { height: 4, backgroundColor: colors.ink },
+  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.7)', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,60,120,0.15)' },
+  fill: { height: 6, backgroundColor: '#1E9BF0' },
   knob: {
     position: 'absolute',
     width: 22,
@@ -76,9 +75,9 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: colors.line,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
+    borderColor: 'rgba(255,255,255,0.95)',
+    shadowColor: '#0A5A9A',
+    shadowOpacity: 0.3,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },

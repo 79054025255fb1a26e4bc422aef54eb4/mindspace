@@ -15,6 +15,7 @@ import { feature } from 'topojson-client';
 import landTopo from 'world-atlas/land-110m.json';
 import { BrainPost } from '../components/BrainPost';
 import { BrainViewer } from '../components/BrainViewer';
+import { GlassIcon } from '../components/Glass';
 import { people } from '../data/mock';
 import { PagerContext } from '../store';
 import { colors, radius, type } from '../theme';
@@ -171,12 +172,8 @@ export function WorldScreen() {
       </View>
 
       <View style={styles.zoomRow}>
-        <Pressable style={styles.round} onPress={() => setZoom((z) => clamp(z / 1.4, 1, 4))}>
-          <Text style={styles.roundText}>−</Text>
-        </Pressable>
-        <Pressable style={styles.round} onPress={() => setZoom((z) => clamp(z * 1.4, 1, 4))}>
-          <Text style={styles.roundText}>+</Text>
-        </Pressable>
+        <GlassIcon icon="−" label="Dézoomer" onPress={() => setZoom((z) => clamp(z / 1.4, 1, 4))} />
+        <GlassIcon icon="+" label="Zoomer" onPress={() => setZoom((z) => clamp(z * 1.4, 1, 4))} />
       </View>
 
       <Text style={[type.caption, styles.privacy]}>

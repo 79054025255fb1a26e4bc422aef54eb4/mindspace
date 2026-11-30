@@ -4,13 +4,14 @@ import {
   Image,
   Modal,
   PanResponder,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { cornerRadii } from '../cut';
+import { AquaButton, GlassButton, GlassIcon } from './Glass';
 import { colors, type } from '../theme';
 import { CutShape, Format, formatRatio, Item } from '../types';
 
@@ -34,8 +35,11 @@ const SHAPES: { key: CutShape; label: string }[] = [
   { key: 'arch', label: 'Arche' },
 ];
 
-/** The image as it will appear in the room: cut shape + crop. `outline` draws a selection ring. */
-export function CutPreview({ item, width, outline }: { item: Item; width: number; outline?: boolean }) {
+/**
+ * The image as it will appear in the brain: cut shape + crop.
+ * `gloss` adds the Aero sheen, `outline` a glowing white ring for the selection.
+ */
+export function CutPreview({ item, width, outline, gloss }: { item: Item; width: number; outline?: boolean; gloss?: boolean }) {
   const height = width / formatRatio[item.format];
   const r = cornerRadii(item.shape, width, height);
   const radii = {
@@ -45,7 +49,7 @@ export function CutPreview({ item, width, outline }: { item: Item; width: number
     borderBottomLeftRadius: r.bl,
   };
   const pic = (
-    <View style={{ width, height, overflow: 'hidden', backgroundColor: colors.line, ...radii }}>
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: '#DDEFF8', ...radii }}>
       <Image
         source={{ uri: item.uri }}
         resizeMode="cover"
@@ -54,6 +58,17 @@ export function CutPreview({ item, width, outline }: { item: Item; width: number
           { transform: [{ translateX: item.x * width }, { translateY: item.y * height }, { scale: item.scale }] },
         ]}
       />
+      {gloss && (
+        <LinearGradient
+          colors={['rgba(255,255,255,0.38)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']}
+          locations={[0, 0.42, 0.43]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.7, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+      )}
+      {gloss && <View style={[StyleSheet.absoluteFill, radii, styles.edge]} pointerEvents="none" />}
     </View>
   );
   if (!outline) return pic;
@@ -64,7 +79,11 @@ export function CutPreview({ item, width, outline }: { item: Item; width: number
       style={{
         margin: -o,
         padding: o,
-        backgroundColor: colors.ink,
+        backgroundColor: '#FFFFFF',
+        shadowColor: '#4FC3FF',
+        shadowOpacity: 0.9,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 0 },
         borderTopLeftRadius: grow(r.tl),
         borderTopRightRadius: grow(r.tr),
         borderBottomRightRadius: grow(r.br),
@@ -139,9 +158,7 @@ export function ImageEditor({
   const chips = <T extends string>(opts: { key: T; label: string }[], current: T, pick: (k: T) => void) => (
     <View style={styles.row}>
       {opts.map((o) => (
-        <Pressable key={o.key} onPress={() => pick(o.key)} style={[styles.chip, current === o.key && styles.chipOn]}>
-          <Text style={[styles.chipText, current === o.key && styles.chipTextOn]}>{o.label}</Text>
-        </Pressable>
+        <GlassButton key={o.key} label={o.label} active={current === o.key} onPress={() => pick(o.key)} />
       ))}
     </View>
   );
@@ -149,36 +166,27 @@ export function ImageEditor({
   return (
     <Modal visible={!!item} animationType="fade" onRequestClose={onClose}>
       <View style={styles.screen}>
+        <LinearGradient colors={['#3FA6EE', '#9ED9F8', '#E8F8FF', '#BDEB9C']} locations={[0, 0.35, 0.7, 1]} style={StyleSheet.absoluteFill} />
         <View style={styles.top}>
-          <Pressable onPress={onClose} hitSlop={12}>
-            <Text style={styles.link}>Annuler</Text>
-          </Pressable>
-          <Text style={type.heading}>Découper</Text>
-          <Pressable onPress={() => onSave(draft)} hitSlop={12}>
-            <Text style={[styles.link, { fontWeight: '700' }]}>{isNew ? 'Placer' : 'OK'}</Text>
-          </Pressable>
+          <GlassButton label="Annuler" onPress={onClose} />
+          <Text style={[type.heading, { color: '#fff', textShadowColor: 'rgba(0,60,120,0.4)', textShadowRadius: 4 }]}>Découper</Text>
+          <AquaButton label={isNew ? 'Placer ✦' : 'OK'} onPress={() => onSave(draft)} />
         </View>
 
         <View style={styles.stage}>
           <View {...responder.panHandlers}>
-            <CutPreview item={draft} width={frameW} />
+            <CutPreview item={draft} width={frameW} gloss />
           </View>
-          <Text style={[type.caption, { marginTop: 14 }]}>Glisse pour déplacer · pince pour zoomer</Text>
+          <Text style={[type.caption, { marginTop: 14, color: '#3F5164' }]}>Glisse pour déplacer · pince pour zoomer</Text>
         </View>
 
         <View style={styles.controls}>
           {chips(SHAPES, draft.shape, (shape) => set({ shape }))}
           {chips(FORMATS, draft.format, (format) => set({ format }))}
           <View style={styles.row}>
-            <Pressable style={styles.round} onPress={() => set({ scale: draft.scale - 0.25 })}>
-              <Text style={styles.roundText}>−</Text>
-            </Pressable>
-            <Pressable style={styles.round} onPress={() => set({ scale: 1, x: 0, y: 0 })}>
-              <Text style={[styles.roundText, { fontSize: 13 }]}>1:1</Text>
-            </Pressable>
-            <Pressable style={styles.round} onPress={() => set({ scale: draft.scale + 0.25 })}>
-              <Text style={styles.roundText}>+</Text>
-            </Pressable>
+            <GlassIcon icon="−" label="Dézoomer" onPress={() => set({ scale: draft.scale - 0.25 })} />
+            <GlassIcon icon="⟲" label="Réinitialiser" onPress={() => set({ scale: 1, x: 0, y: 0 })} />
+            <GlassIcon icon="+" label="Zoomer" onPress={() => set({ scale: draft.scale + 0.25 })} />
           </View>
         </View>
       </View>
@@ -187,8 +195,9 @@ export function ImageEditor({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg, paddingTop: 60, paddingBottom: 40 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24 },
+  edge: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)' },
+  screen: { flex: 1, backgroundColor: '#9ED9F8', paddingTop: 60, paddingBottom: 40 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16 },
   link: { fontSize: 16, color: colors.ink },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   controls: { alignItems: 'center', gap: 14 },

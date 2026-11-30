@@ -1,5 +1,5 @@
 // Placeholder content until there is a backend. Images come from picsum.photos.
-import { Brain, Format, Item, Person, roomColors, RoomSize } from '../types';
+import { Brain, Format, Item, Person } from '../types';
 
 const SIZES: Record<Format, [number, number]> = {
   portrait: [800, 1060],
@@ -8,14 +8,18 @@ const SIZES: Record<Format, [number, number]> = {
 };
 
 let n = 0;
+/** Place an image by angle (degrees, 0 = straight ahead, + = to the right), distance and height. */
 const item = (
   seed: string,
   format: Format,
-  pos: [number, number, number],
+  angleDeg: number,
+  dist: number,
+  height: number,
   size: number,
-  shape: Item['shape'] = 'rect',
+  shape: Item['shape'] = 'rounded',
 ): Item => {
   const [w, h] = SIZES[format];
+  const a = (angleDeg * Math.PI) / 180;
   return {
     id: `i${n++}`,
     uri: `https://picsum.photos/seed/${seed}/${w}/${h}`,
@@ -26,58 +30,55 @@ const item = (
     scale: 1,
     x: 0,
     y: 0,
-    pos,
+    pos: [Math.sin(a) * dist, height, -Math.cos(a) * dist],
     size,
   };
 };
 
-export const defaultBrain: Brain = {
-  color: roomColors[0].value,
-  size: 'M',
-  items: [
-    item('me1', 'portrait', [-1.6, 1.5, -2.1], 1.4),
-    item('me2', 'landscape', [0.6, 1.7, -2.15], 1.1),
-    item('me3', 'square', [1.9, 1.1, -0.9], 0.8, 'round'),
-    item('me4', 'portrait', [-0.3, 1.0, 0.2], 0.7, 'arch'),
-  ],
-};
+/** A fresh brain is empty: just the Frutiger Aero world, waiting for you. */
+export const defaultBrain: Brain = { items: [] };
+
+type Spot = [Format, number, number, number, number, Item['shape']];
 
 /** A few layouts so the fake brains don't all look the same. */
-const layouts: [Format, [number, number, number], number, Item['shape']][][] = [
+const layouts: Spot[][] = [
   [
-    ['portrait', [-1.5, 1.5, -2.1], 1.5, 'rect'],
-    ['square', [1.2, 1.6, -2.15], 1.0, 'rounded'],
-    ['landscape', [0.2, 0.9, -0.6], 0.6, 'rect'],
-    ['portrait', [2.1, 1.1, 0.4], 0.8, 'arch'],
+    ['portrait', -18, 4.5, 1.9, 1.6, 'rounded'],
+    ['square', 14, 3, 1.5, 0.9, 'round'],
+    ['landscape', 4, 9, 2.6, 2.4, 'rounded'],
+    ['portrait', 70, 5, 1.7, 1.4, 'arch'],
+    ['square', -95, 4, 1.4, 1.1, 'rounded'],
+    ['landscape', 180, 7, 2.2, 2.2, 'rect'],
   ],
   [
-    ['landscape', [0, 1.7, -2.15], 1.4, 'rect'],
-    ['portrait', [-2.0, 1.2, -0.8], 1.0, 'arch'],
-    ['square', [1.7, 0.9, 0.0], 0.7, 'round'],
+    ['landscape', 0, 6, 2.3, 2.0, 'rounded'],
+    ['portrait', -30, 2.8, 1.4, 0.9, 'arch'],
+    ['square', 32, 4, 1.2, 0.8, 'round'],
+    ['portrait', 120, 6, 2.0, 1.8, 'rounded'],
+    ['square', -150, 5, 1.6, 1.2, 'round'],
   ],
   [
-    ['square', [-1.2, 1.4, -2.1], 1.1, 'rounded'],
-    ['square', [0.2, 1.4, -1.4], 1.1, 'rounded'],
-    ['square', [1.6, 1.4, -0.7], 1.1, 'rounded'],
-    ['portrait', [-0.6, 0.8, 0.6], 0.6, 'rect'],
+    ['square', -25, 3, 1.5, 0.8, 'rounded'],
+    ['square', 0, 5, 1.8, 1.2, 'rounded'],
+    ['square', 25, 8, 2.3, 1.8, 'rounded'],
+    ['portrait', 90, 4, 1.6, 1.3, 'arch'],
+    ['landscape', -90, 6, 2.0, 1.8, 'rounded'],
   ],
 ];
 
-const brainOf = (key: string, color: number, size: RoomSize, layout: number): Brain => ({
-  color: roomColors[color].value,
-  size,
-  items: layouts[layout].map(([f, p, s, sh], i) => item(`${key}${i}`, f, p, s, sh)),
+const brainOf = (key: string, layout: number): Brain => ({
+  items: layouts[layout].map(([f, ang, d, h, s, sh], i) => item(`${key}${i}`, f, ang, d, h, s, sh)),
 });
 
 export const people: Person[] = [
-  { id: 'u1', name: 'lea.m', place: 'Lyon', lat: 45.76, lon: 4.84, brain: brainOf('lea', 1, 'M', 0) },
-  { id: 'u2', name: 'noah', place: 'Lisbonne', lat: 38.72, lon: -9.14, brain: brainOf('noah', 4, 'M', 1) },
-  { id: 'u3', name: 'yuki', place: 'Kyoto', lat: 35.01, lon: 135.77, brain: brainOf('yuki', 0, 'S', 2) },
-  { id: 'u4', name: 'ava', place: 'New York', lat: 40.71, lon: -74.0, brain: brainOf('ava', 6, 'M', 0) },
-  { id: 'u5', name: 'tom', place: 'Mexico', lat: 19.43, lon: -99.13, brain: brainOf('tom', 2, 'M', 1) },
-  { id: 'u6', name: 'zoé', place: 'Montréal', lat: 45.5, lon: -73.57, brain: brainOf('zoe', 3, 'M', 2) },
-  { id: 'u7', name: 'kofi', place: 'Accra', lat: 5.6, lon: -0.19, brain: brainOf('kofi', 1, 'M', 1) },
-  { id: 'u8', name: 'mia', place: 'Sydney', lat: -33.87, lon: 151.21, brain: brainOf('mia', 4, 'M', 0) },
-  { id: 'u9', name: 'lucas', place: 'São Paulo', lat: -23.55, lon: -46.63, brain: brainOf('lucas', 5, 'M', 2) },
-  { id: 'u10', name: 'malo', place: 'Oslo', lat: 59.91, lon: 10.75, brain: brainOf('malo', 0, 'M', 1) },
+  { id: 'u1', name: 'lea.m', place: 'Lyon', lat: 45.76, lon: 4.84, brain: brainOf('lea', 0) },
+  { id: 'u2', name: 'noah', place: 'Lisbonne', lat: 38.72, lon: -9.14, brain: brainOf('noah', 1) },
+  { id: 'u3', name: 'yuki', place: 'Kyoto', lat: 35.01, lon: 135.77, brain: brainOf('yuki', 2) },
+  { id: 'u4', name: 'ava', place: 'New York', lat: 40.71, lon: -74.0, brain: brainOf('ava', 0) },
+  { id: 'u5', name: 'tom', place: 'Mexico', lat: 19.43, lon: -99.13, brain: brainOf('tom', 1) },
+  { id: 'u6', name: 'zoé', place: 'Montréal', lat: 45.5, lon: -73.57, brain: brainOf('zoe', 2) },
+  { id: 'u7', name: 'kofi', place: 'Accra', lat: 5.6, lon: -0.19, brain: brainOf('kofi', 1) },
+  { id: 'u8', name: 'mia', place: 'Sydney', lat: -33.87, lon: 151.21, brain: brainOf('mia', 0) },
+  { id: 'u9', name: 'lucas', place: 'São Paulo', lat: -23.55, lon: -46.63, brain: brainOf('lucas', 2) },
+  { id: 'u10', name: 'malo', place: 'Oslo', lat: 59.91, lon: 10.75, brain: brainOf('malo', 1) },
 ];

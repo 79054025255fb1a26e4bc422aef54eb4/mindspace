@@ -1,20 +1,22 @@
-import React, { useRef, useState } from 'react';
+import React, { useContext, useRef, useState } from 'react';
 import { FlatList, StyleSheet, useWindowDimensions, View, ListViewToken } from 'react-native';
 import { BrainPost } from '../components/BrainPost';
 import { BrainViewer } from '../components/BrainViewer';
 import { people } from '../data/mock';
+import { PagerContext } from '../store';
 import { colors } from '../theme';
 import { Person } from '../types';
 
 /**
  * Center screen: a vertical feed of other people's brains, each one shown like a post.
- * Slide sideways inside a post (or tilt the phone) to look around, tap to visit full screen.
+ * Drag sideways inside a post (or tilt the phone) to look around 360°, tap to visit full screen.
  * Later: a switch at the top for "cerveaux" / "images" / "images découpées".
  */
 export function FeedScreen() {
   const { width } = useWindowDimensions();
   const [visible, setVisible] = useState<Set<string>>(new Set([people[0].id]));
   const [open, setOpen] = useState<Person | null>(null);
+  const { page } = useContext(PagerContext);
   const cardW = Math.min(width, 560) - 32;
 
   // Only posts on screen are animated (tilt + camera easing).
@@ -39,7 +41,7 @@ export function FeedScreen() {
               place={item.place}
               brain={item.brain}
               width={cardW}
-              active={visible.has(item.id) && !open}
+              active={page === 1 && visible.has(item.id) && !open}
               onOpen={() => setOpen(item)}
             />
           </View>

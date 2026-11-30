@@ -1,17 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { defaultBrain } from './data/mock';
-import { Brain, Item, RoomSize } from './types';
+import { Brain, Item } from './types';
 
-const KEY = 'mindspace.brain.v2';
+// v3: brains became 360° worlds; older saved rooms are not compatible.
+const KEY = 'mindspace.brain.v3';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 type BrainStore = {
   brain: Brain;
   ready: boolean;
-  setColor: (color: string) => void;
-  setSize: (size: RoomSize) => void;
   addItem: (item: Item) => void;
   updateItem: (item: Item) => void;
   removeItem: (id: string) => void;
@@ -39,8 +38,6 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
     () => ({
       brain,
       ready,
-      setColor: (color) => setBrain((b) => ({ ...b, color })),
-      setSize: (size) => setBrain((b) => ({ ...b, size })),
       addItem: (item) => setBrain((b) => ({ ...b, items: [...b.items, item] })),
       updateItem: (item) => setBrain((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? item : i)) })),
       removeItem: (id) => setBrain((b) => ({ ...b, items: b.items.filter((i) => i.id !== id) })),
@@ -57,7 +54,8 @@ export function useBrain() {
   return v;
 }
 
-/** Lets a screen temporarily lock the horizontal swipe (e.g. while turning a 3D view). */
-export const PagerContext = createContext<{ setSwipeEnabled: (on: boolean) => void }>({
+/** Lets a screen temporarily lock the horizontal swipe (e.g. while looking around a brain). */
+export const PagerContext = createContext<{ setSwipeEnabled: (on: boolean) => void; page: number }>({
   setSwipeEnabled: () => {},
+  page: 1,
 });

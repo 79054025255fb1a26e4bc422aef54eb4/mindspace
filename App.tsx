@@ -11,6 +11,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Glass, tap } from './src/components/Glass';
 import { BrainScreen } from './src/screens/BrainScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
 import { WorldScreen } from './src/screens/WorldScreen';
@@ -45,7 +47,7 @@ export default function App() {
     setPage((p) => (p === i ? p : i));
   };
 
-  const pagerCtx = useMemo(() => ({ setSwipeEnabled }), []);
+  const pagerCtx = useMemo(() => ({ setSwipeEnabled, page }), [page]);
 
   return (
     <BrainProvider>
@@ -83,13 +85,28 @@ export default function App() {
 
           {/* Top switcher, also the way to change page on desktop web. */}
           <View style={styles.tabs} pointerEvents="box-none">
-            <View style={styles.pill}>
+            <Glass radius={999} style={styles.pill}>
               {PAGES.map((label, i) => (
-                <Pressable key={label} onPress={() => goTo(i)} style={[styles.tab, page === i && styles.tabOn]}>
+                <Pressable
+                  key={label}
+                  onPress={() => {
+                    tap('select');
+                    goTo(i);
+                  }}
+                  style={styles.tab}
+                >
+                  {page === i && (
+                    <LinearGradient
+                      colors={['#8EDBFF', '#2AA8F5', '#0A84E8']}
+                      locations={[0, 0.55, 1]}
+                      style={[StyleSheet.absoluteFill, styles.tabOn]}
+                    />
+                  )}
+                  {page === i && <View style={styles.tabGloss} />}
                   <Text style={[styles.tabText, page === i && styles.tabTextOn]}>{label}</Text>
                 </Pressable>
               ))}
-            </View>
+            </Glass>
           </View>
         </View>
       </PagerContext.Provider>
@@ -100,16 +117,24 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   tabs: { position: 'absolute', top: 52, left: 0, right: 0, alignItems: 'center' },
-  pill: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.94)',
+  pill: { flexDirection: 'row', padding: 4 },
+  tab: { paddingHorizontal: 15, paddingVertical: 8, borderRadius: 999, overflow: 'hidden' },
+  tabOn: { borderRadius: 999 },
+  tabGloss: {
+    position: 'absolute',
+    left: 3,
+    right: 3,
+    top: 1,
+    height: '48%',
     borderRadius: 999,
-    padding: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    backgroundColor: 'rgba(255,255,255,0.45)',
   },
-  tab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  tabOn: { backgroundColor: colors.ink },
-  tabText: { fontSize: 13, color: colors.muted, fontWeight: '500' },
-  tabTextOn: { color: '#fff', fontWeight: '600' },
+  tabText: { fontSize: 13, color: '#3F5164', fontWeight: '600' },
+  tabTextOn: {
+    color: '#fff',
+    fontWeight: '700',
+    textShadowColor: 'rgba(0,60,120,0.45)',
+    textShadowRadius: 3,
+    textShadowOffset: { width: 0, height: 1 },
+  },
 });
