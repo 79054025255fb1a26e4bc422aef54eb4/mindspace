@@ -20,5 +20,8 @@ export function cornerRadii(shape: CutShape, w: number, h: number): Radii {
       const r = Math.min(w / 2, h);
       return { tl: r, tr: r, br: 0, bl: 0 };
     }
+    default:
+      // Unknown or missing shape (data from another version): straight corners, never a crash.
+      return { tl: 0, tr: 0, br: 0, bl: 0 };
   }
 }

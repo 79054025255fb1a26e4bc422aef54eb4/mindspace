@@ -6,7 +6,10 @@ import { clampOnWall, wallHit } from './scene';
 import { Brain, Item, RoomSize } from './types';
 
 // v3: brains are 360° rooms; positions are around the room center.
-const KEY = 'mindspace.brain.v3';
+// This branch keeps its own key: the "Version 0.0.1" branch stores a different image
+// format (free crop + eraser) under 'mindspace.brain.v3', and must never be read or
+// overwritten from here.
+const KEY = 'mindspace.brain.v3.perf';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
