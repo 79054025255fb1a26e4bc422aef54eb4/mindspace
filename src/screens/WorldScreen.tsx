@@ -1,9 +1,7 @@
 import { geoDistance, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  GestureResponderEvent,
   Modal,
-  PanResponder,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,6 +10,12 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import {
+  GestureDetector,
+  usePanGesture,
+  usePinchGesture,
+  useSimultaneousGestures,
+} from 'react-native-gesture-handler';
 import Svg, {
   Circle,
   Defs,
@@ -36,10 +40,6 @@ const land = feature(landTopo as any, (landTopo as any).objects.land) as any;
 const graticule = geoGraticule10();
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-const touchDistance = (e: GestureResponderEvent) => {
-  const [a, b] = e.nativeEvent.touches;
-  return a && b ? Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY) : 0;
-};
 
 /** Zoom limits: < 1 shows the whole globe, high values feel like a flat city map. */
 const ZOOM_MIN = 0.6;
@@ -55,7 +55,7 @@ const EDGE = 28;
  */
 export function WorldScreen() {
   const { width, height } = useWindowDimensions();
-  const { setSwipeEnabled } = useContext(PagerContext);
+  const { gesture: pager } = useContext(PagerContext);
   // At zoom 1 the globe is wider than the screen: it fills the page, the curve shows at the top.
   const baseR = Math.min(width * 0.75, height * 0.42);
   const cx = width / 2;
@@ -73,7 +73,7 @@ export function WorldScreen() {
   baseRef.current = baseR;
   const interacting = useRef(false);
   const anim = useRef<number | null>(null);
-  const start = useRef({ rot: rot, zoom: 1, dist: 0 });
+  const start = useRef({ rot: rot, zoom: 1 });
 
   // Slow idle spin until the user touches it (slower when zoomed in).
   useEffect(() => {
@@ -91,39 +91,47 @@ export function WorldScreen() {
     return () => cancelAnimationFrame(id);
   }, [selected]);
 
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (e) => {
-          interacting.current = true;
-          if (anim.current !== null) cancelAnimationFrame(anim.current);
-          anim.current = null;
-          start.current = { rot: rotRef.current, zoom: zoomRef.current, dist: touchDistance(e) };
-        },
-        onPanResponderMove: (e, g) => {
-          const s = start.current;
-          const dist = touchDistance(e);
-          if (dist > 0) {
-            if (s.dist === 0) s.dist = dist;
-            setZoom(clamp(s.zoom * (dist / s.dist), ZOOM_MIN, ZOOM_MAX));
-            return;
-          }
-          // The ground follows the finger: degrees per pixel at the current scale.
-          const k = 57.3 / (baseRef.current * zoomRef.current);
-          setRot([s.rot[0] + g.dx * k, clamp(s.rot[1] - g.dy * k, -85, 85)]);
-        },
-        onPanResponderRelease: () => {
-          interacting.current = false;
-        },
-        onPanResponderTerminate: () => {
-          interacting.current = false;
-        },
-      }),
-    []
-  );
+  const grab = () => {
+    interacting.current = true;
+    if (anim.current !== null) cancelAnimationFrame(anim.current);
+    anim.current = null;
+  };
+  // Native gestures: on the map a drag spins the globe and never slides the page (right edge
+  // excepted, to go back to the feed).
+  const pan = usePanGesture({
+    runOnJS: true,
+    disableReanimated: true,
+    minDistance: 4,
+    block: pager,
+    hitSlop: { right: -EDGE },
+    onBegin: () => {
+      start.current = { ...start.current, rot: rotRef.current };
+    },
+    onActivate: grab,
+    onUpdate: (e) => {
+      // The ground follows the finger: degrees per pixel at the current scale.
+      const k = 57.3 / (baseRef.current * zoomRef.current);
+      const r = start.current.rot;
+      setRot([r[0] + e.translationX * k, clamp(r[1] - e.translationY * k, -85, 85)]);
+    },
+    onFinalize: () => {
+      interacting.current = false;
+    },
+  });
+  const pinch = usePinchGesture({
+    runOnJS: true,
+    disableReanimated: true,
+    block: pager,
+    onBegin: () => {
+      start.current = { ...start.current, zoom: zoomRef.current };
+    },
+    onActivate: grab,
+    onUpdate: (e) => setZoom(clamp(start.current.zoom * e.scale, ZOOM_MIN, ZOOM_MAX)),
+    onFinalize: () => {
+      interacting.current = false;
+    },
+  });
+  const mapGesture = useSimultaneousGestures(pan, pinch);
 
   const R = baseR * zoom;
   const projection = useMemo(
@@ -174,98 +182,91 @@ export function WorldScreen() {
         locations={[0, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />
-      <View
-        style={StyleSheet.absoluteFill}
-        // Lock the horizontal pager while the finger is on the map (except on the right edge).
-        onTouchStart={(e) => {
-          if (e.nativeEvent.pageX < width - EDGE) setSwipeEnabled(false);
-        }}
-        onTouchEnd={() => setSwipeEnabled(true)}
-        onTouchCancel={() => setSwipeEnabled(true)}
-        {...responder.panHandlers}
-      >
-        <Svg width={width} height={height}>
-          <Defs>
-            <RadialGradient id="atmo" cx="50%" cy="50%" r="50%">
-              <Stop offset="0.9" stopColor="#9DB4FF" stopOpacity="0" />
-              <Stop offset="0.93" stopColor="#9DB4FF" stopOpacity="0.35" />
-              <Stop offset="1" stopColor="#9DB4FF" stopOpacity="0" />
-            </RadialGradient>
-          </Defs>
-          {/* Soft atmosphere around the globe. */}
-          <Circle cx={cx} cy={cy} r={R * 1.075} fill="url(#atmo)" />
-          <Circle cx={cx} cy={cy} r={R} fill={colors.ocean} />
-          <Path d={path(graticule) ?? ''} stroke="#E2E5EA" strokeWidth={0.6} fill="none" />
-          <Path d={path(land) ?? ''} fill={colors.land} stroke="#FFFFFF" strokeWidth={0.6} />
-          <G>
-            {people.map((p) => {
-              if (geoDistance([p.lon, p.lat], center) > Math.PI / 2 - 0.05) return null;
-              const xy = projection([p.lon, p.lat]);
-              if (!xy) return null;
-              const on = selected?.id === p.id;
-              const r = on ? 19 : 15;
-              const press = () => flyTo(p);
-              return (
-                <G key={p.id}>
-                  <Circle cx={xy[0]} cy={xy[1] + 2} r={r + 1} fill="rgba(30,40,80,0.12)" />
-                  <Circle
-                    cx={xy[0]}
-                    cy={xy[1]}
-                    r={r}
-                    fill="#FFFFFF"
-                    stroke={on ? accent : '#FFFFFF'}
-                    strokeWidth={on ? 3 : 2}
-                    onPress={press}
-                  />
-                  <SvgText
-                    x={xy[0]}
-                    y={xy[1] + 5}
-                    fontSize={on ? 15 : 13}
-                    fontWeight="700"
-                    fontFamily={FONT}
-                    fill={colors.ink}
-                    textAnchor="middle"
-                    onPress={press}
-                  >
-                    {p.name[0].toUpperCase()}
-                  </SvgText>
-                  <Circle
-                    cx={xy[0] + r * 0.72}
-                    cy={xy[1] - r * 0.72}
-                    r={4}
-                    fill={accent}
-                    stroke="#FFFFFF"
-                    strokeWidth={1.5}
-                  />
-                  {showNames &&
-                    // A white outline first, then the name: readable on land and on sea.
-                    [
-                      { stroke: '#FFFFFF', strokeWidth: 3.5 },
-                      { stroke: 'none', strokeWidth: 0 },
-                    ].map((o, k) => (
-                      <SvgText
-                        key={k}
-                        x={xy[0]}
-                        y={xy[1] + r + 15}
-                        fontSize={12}
-                        fontWeight="600"
-                        fontFamily={FONT}
-                        fill={colors.ink}
-                        stroke={o.stroke}
-                        strokeWidth={o.strokeWidth}
-                        strokeLinejoin="round"
-                        textAnchor="middle"
-                        onPress={press}
-                      >
-                        {p.name}
-                      </SvgText>
-                    ))}
-                </G>
-              );
-            })}
-          </G>
-        </Svg>
-      </View>
+      <GestureDetector gesture={mapGesture}>
+        <View style={StyleSheet.absoluteFill}>
+          <Svg width={width} height={height}>
+            <Defs>
+              <RadialGradient id="atmo" cx="50%" cy="50%" r="50%">
+                <Stop offset="0.9" stopColor="#9DB4FF" stopOpacity="0" />
+                <Stop offset="0.93" stopColor="#9DB4FF" stopOpacity="0.35" />
+                <Stop offset="1" stopColor="#9DB4FF" stopOpacity="0" />
+              </RadialGradient>
+            </Defs>
+            {/* Soft atmosphere around the globe. */}
+            <Circle cx={cx} cy={cy} r={R * 1.075} fill="url(#atmo)" />
+            <Circle cx={cx} cy={cy} r={R} fill={colors.ocean} />
+            <Path d={path(graticule) ?? ''} stroke="#E2E5EA" strokeWidth={0.6} fill="none" />
+            <Path d={path(land) ?? ''} fill={colors.land} stroke="#FFFFFF" strokeWidth={0.6} />
+            <G>
+              {people.map((p) => {
+                if (geoDistance([p.lon, p.lat], center) > Math.PI / 2 - 0.05) return null;
+                const xy = projection([p.lon, p.lat]);
+                if (!xy) return null;
+                const on = selected?.id === p.id;
+                const r = on ? 19 : 15;
+                const press = () => flyTo(p);
+                return (
+                  <G key={p.id}>
+                    <Circle cx={xy[0]} cy={xy[1] + 2} r={r + 1} fill="rgba(30,40,80,0.12)" />
+                    <Circle
+                      cx={xy[0]}
+                      cy={xy[1]}
+                      r={r}
+                      fill="#FFFFFF"
+                      stroke={on ? accent : '#FFFFFF'}
+                      strokeWidth={on ? 3 : 2}
+                      onPress={press}
+                    />
+                    <SvgText
+                      x={xy[0]}
+                      y={xy[1] + 5}
+                      fontSize={on ? 15 : 13}
+                      fontWeight="700"
+                      fontFamily={FONT}
+                      fill={colors.ink}
+                      textAnchor="middle"
+                      onPress={press}
+                    >
+                      {p.name[0].toUpperCase()}
+                    </SvgText>
+                    <Circle
+                      cx={xy[0] + r * 0.72}
+                      cy={xy[1] - r * 0.72}
+                      r={4}
+                      fill={accent}
+                      stroke="#FFFFFF"
+                      strokeWidth={1.5}
+                    />
+                    {showNames &&
+                      // A white outline first, then the name: readable on land and on sea.
+                      [
+                        { stroke: '#FFFFFF', strokeWidth: 3.5 },
+                        { stroke: 'none', strokeWidth: 0 },
+                      ].map((o, k) => (
+                        <SvgText
+                          key={k}
+                          x={xy[0]}
+                          y={xy[1] + r + 15}
+                          fontSize={12}
+                          fontWeight="600"
+                          fontFamily={FONT}
+                          fill={colors.ink}
+                          stroke={o.stroke}
+                          strokeWidth={o.strokeWidth}
+                          strokeLinejoin="round"
+                          textAnchor="middle"
+                          onPress={press}
+                        >
+                          {p.name}
+                        </SvgText>
+                      ))}
+                  </G>
+                );
+              })}
+            </G>
+          </Svg>
+        </View>
+      </GestureDetector>
 
       <View style={styles.top} pointerEvents="box-none">
         <Glass radius={999} style={styles.chip}>

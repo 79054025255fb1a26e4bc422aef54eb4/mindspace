@@ -1,8 +1,9 @@
-import React, { useContext, useMemo, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import React, { useContext, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { PagerContext } from '../store';
 
-/** Minimal slider (no native dependency). */
+/** Minimal slider. Its drag blocks the page swipe natively, so the app never slides sideways. */
 export function Slider({
   label,
   value,
@@ -19,64 +20,51 @@ export function Slider({
   onDone?: (v: number) => void;
 }) {
   const [w, setW] = useState(1);
-  // The pages scroll natively: the horizontal swipe must be locked as soon as a finger is on the
-  // slider, otherwise dragging the knob drags the whole app sideways.
-  const { setSwipeEnabled } = useContext(PagerContext);
-  const live = useRef({ value, w, min, max, onChange, onDone, setSwipeEnabled });
-  live.current = { value, w, min, max, onChange, onDone, setSwipeEnabled };
+  const { gesture: pager } = useContext(PagerContext);
+  const live = useRef({ value, w, min, max, onChange, onDone });
+  live.current = { value, w, min, max, onChange, onDone };
   const start = useRef(0);
   const last = useRef(value);
 
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (e) => {
-          const l = live.current;
-          l.setSwipeEnabled(false);
-          // Jump to where the finger landed, then follow it.
-          const v = l.min + (e.nativeEvent.locationX / l.w) * (l.max - l.min);
-          start.current = Math.min(l.max, Math.max(l.min, v));
-          last.current = start.current;
-          l.onChange(start.current);
-        },
-        onPanResponderMove: (_, g) => {
-          const l = live.current;
-          const v = Math.min(
-            l.max,
-            Math.max(l.min, start.current + (g.dx / l.w) * (l.max - l.min))
-          );
-          last.current = v;
-          l.onChange(v);
-        },
-        onPanResponderRelease: () => {
-          live.current.setSwipeEnabled(true);
-          live.current.onDone?.(last.current);
-        },
-        onPanResponderTerminate: () => live.current.setSwipeEnabled(true),
-      }),
-    []
-  );
+  const at = (x: number) => {
+    const l = live.current;
+    return Math.min(l.max, Math.max(l.min, l.min + (x / l.w) * (l.max - l.min)));
+  };
+  const pan = usePanGesture({
+    runOnJS: true,
+    disableReanimated: true,
+    minDistance: 0,
+    block: pager,
+    // Jump to where the finger landed, then follow it.
+    onBegin: (e) => {
+      start.current = at(e.x);
+      last.current = start.current;
+      live.current.onChange(start.current);
+    },
+    onUpdate: (e) => {
+      const l = live.current;
+      const v = Math.min(
+        l.max,
+        Math.max(l.min, start.current + (e.translationX / l.w) * (l.max - l.min))
+      );
+      last.current = v;
+      l.onChange(v);
+    },
+    onFinalize: () => live.current.onDone?.(last.current),
+  });
 
   const t = (value - min) / (max - min);
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
-      <View
-        style={styles.hit}
-        onLayout={(e) => setW(e.nativeEvent.layout.width)}
-        onTouchStart={() => setSwipeEnabled(false)}
-        onTouchEnd={() => setSwipeEnabled(true)}
-        onTouchCancel={() => setSwipeEnabled(true)}
-        {...responder.panHandlers}
-      >
-        <View style={styles.track} pointerEvents="none">
-          <View style={[styles.fill, { width: `${t * 100}%` }]} />
+      <GestureDetector gesture={pan}>
+        <View style={styles.hit} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+          <View style={styles.track} pointerEvents="none">
+            <View style={[styles.fill, { width: `${t * 100}%` }]} />
+          </View>
+          <View style={[styles.knob, { left: t * w - 11 }]} pointerEvents="none" />
         </View>
-        <View style={[styles.knob, { left: t * w - 11 }]} pointerEvents="none" />
-      </View>
+      </GestureDetector>
     </View>
   );
 }

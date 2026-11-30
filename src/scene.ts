@@ -235,6 +235,54 @@ export function wallHit(brain: Brain, az: number): { wall: Wall; u: number } {
   return { wall, u: (p[0] - b.origin[0]) * b.right[0] + (p[2] - b.origin[2]) * b.right[2] };
 }
 
+/**
+ * The point of the walls under a screen point: cast the ray from the eye through that pixel
+ * (inverse of the projection) and keep the first wall it meets. Used to drag an image exactly
+ * under the finger, whatever the camera does meanwhile. `v` can fall outside the wall
+ * (floor / ceiling): clampOnWall brings it back.
+ */
+export function screenToWall(
+  brain: Brain,
+  view: View,
+  cam: Camera,
+  sx: number,
+  sy: number
+): { wall: Wall; u: number; v: number } | null {
+  // Ray in camera space, then back to world space (toCam inverted).
+  const X = (sx - view.cx) / view.f;
+  const Y = -(sy - view.cy) / view.f;
+  const sp = Math.sin(cam.pitch);
+  const cp = Math.cos(cam.pitch);
+  const s = Math.sin(cam.yaw);
+  const c = Math.cos(cam.yaw);
+  const dy = Y * cp + sp;
+  const zf = -Y * sp + cp;
+  const dx = X * c + zf * s;
+  const dz = X * s - zf * c;
+  const { w, d } = roomDims[brain.size];
+  let best = Infinity;
+  let wall: Wall | null = null;
+  const hit = (t: number, wl: Wall) => {
+    if (t > 0 && t < best) {
+      best = t;
+      wall = wl;
+    }
+  };
+  if (dx > 1e-6) hit((w / 2 - cam.x) / dx, 'east');
+  if (dx < -1e-6) hit((-w / 2 - cam.x) / dx, 'west');
+  if (dz < -1e-6) hit((-d / 2 - cam.z) / dz, 'north');
+  if (dz > 1e-6) hit((d / 2 - cam.z) / dz, 'south');
+  if (!wall) return null;
+  const px = cam.x + dx * best;
+  const pz = cam.z + dz * best;
+  const b = wallBasis(brain, wall);
+  return {
+    wall,
+    u: (px - b.origin[0]) * b.right[0] + (pz - b.origin[2]) * b.right[2],
+    v: cam.y + dy * best,
+  };
+}
+
 /** Keep an image fully on its wall and between floor and ceiling. */
 export function clampOnWall(brain: Brain, item: Item): Item {
   const { h } = roomDims[brain.size];

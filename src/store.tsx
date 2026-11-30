@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { NativeGesture } from 'react-native-gesture-handler';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { defaultBrain } from './data/mock';
 import { clamp, clampOnWall, wallHit } from './scene';
@@ -116,10 +117,9 @@ export function useBrain() {
   return v;
 }
 
-/** Lets a screen temporarily lock the horizontal swipe (e.g. while looking around a brain). */
-export const PagerContext = createContext<{ setSwipeEnabled: (on: boolean) => void; page: number }>(
-  {
-    setSwipeEnabled: () => {},
-    page: 1,
-  }
-);
+/**
+ * The page swiper (Monde | Accueil | Cerveau) and its native gesture. A gesture that must win
+ * over the page swipe (looking around a room, spinning the globe, a slider) passes it as
+ * `block`: the pages then wait for that gesture to fail, decided natively, with no glitch.
+ */
+export const PagerContext = createContext<{ page: number; gesture?: NativeGesture }>({ page: 1 });
