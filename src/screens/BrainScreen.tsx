@@ -164,7 +164,7 @@ export function BrainScreen() {
               </Pressable>
             </View>
             <Text style={[styles.caption, { textAlign: 'center' }, dark && { color: '#aaa' }]}>
-              Glisse pour tourner · touche une image pour la modifier
+              Glisse ou penche le téléphone · touche une image pour la modifier
             </Text>
           </>
         )}

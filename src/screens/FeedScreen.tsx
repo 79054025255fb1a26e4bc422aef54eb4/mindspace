@@ -8,7 +8,7 @@ import { Person } from '../types';
 
 /**
  * Center screen: a vertical feed of other people's brains, each one shown like a post.
- * Drag sideways inside a post to look around, tap to visit full screen.
+ * Slide sideways inside a post (or tilt the phone) to look around, tap to visit full screen.
  * Later: a switch at the top for "cerveaux" / "images" / "images découpées".
  */
 export function FeedScreen() {
@@ -17,7 +17,7 @@ export function FeedScreen() {
   const [open, setOpen] = useState<Person | null>(null);
   const cardW = Math.min(width, 560) - 32;
 
-  // Only posts on screen get a live 3D view.
+  // Only posts on screen are animated (tilt + camera easing).
   const onViewable = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     setVisible(new Set(viewableItems.map((v) => (v.item as Person).id)));
   }).current;

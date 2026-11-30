@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { cornerRadii } from '../three/cut';
+import { cornerRadii } from '../cut';
 import { colors, type } from '../theme';
 import { CutShape, Format, formatRatio, Item } from '../types';
 
@@ -34,23 +34,18 @@ const SHAPES: { key: CutShape; label: string }[] = [
   { key: 'arch', label: 'Arche' },
 ];
 
-/** The image as it will appear in the room: cut shape + crop. */
-export function CutPreview({ item, width }: { item: Item; width: number }) {
+/** The image as it will appear in the room: cut shape + crop. `outline` draws a selection ring. */
+export function CutPreview({ item, width, outline }: { item: Item; width: number; outline?: boolean }) {
   const height = width / formatRatio[item.format];
   const r = cornerRadii(item.shape, width, height);
-  return (
-    <View
-      style={{
-        width,
-        height,
-        overflow: 'hidden',
-        backgroundColor: colors.line,
-        borderTopLeftRadius: r.tl,
-        borderTopRightRadius: r.tr,
-        borderBottomRightRadius: r.br,
-        borderBottomLeftRadius: r.bl,
-      }}
-    >
+  const radii = {
+    borderTopLeftRadius: r.tl,
+    borderTopRightRadius: r.tr,
+    borderBottomRightRadius: r.br,
+    borderBottomLeftRadius: r.bl,
+  };
+  const pic = (
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: colors.line, ...radii }}>
       <Image
         source={{ uri: item.uri }}
         resizeMode="cover"
@@ -59,6 +54,24 @@ export function CutPreview({ item, width }: { item: Item; width: number }) {
           { transform: [{ translateX: item.x * width }, { translateY: item.y * height }, { scale: item.scale }] },
         ]}
       />
+    </View>
+  );
+  if (!outline) return pic;
+  const o = 3;
+  const grow = (v: number) => (v ? v + o : 0);
+  return (
+    <View
+      style={{
+        margin: -o,
+        padding: o,
+        backgroundColor: colors.ink,
+        borderTopLeftRadius: grow(r.tl),
+        borderTopRightRadius: grow(r.tr),
+        borderBottomRightRadius: grow(r.br),
+        borderBottomLeftRadius: grow(r.bl),
+      }}
+    >
+      {pic}
     </View>
   );
 }

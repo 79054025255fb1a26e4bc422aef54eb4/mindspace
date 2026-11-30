@@ -6,8 +6,7 @@ import { BrainView } from './BrainView';
 
 /**
  * A brain shown like a post: pseudo + place on top, then a square you can look around in.
- * When `active` is false (off-screen in the feed) we show a flat placeholder instead of a 3D view,
- * so only one or two GL contexts exist at a time.
+ * When `active` is false (off-screen in the feed) the view is static: no tilt, no animation loop.
  */
 export function BrainPost({
   name,
@@ -34,7 +33,7 @@ export function BrainPost({
         </View>
       </View>
       <View style={[styles.square, { width, height: width, backgroundColor: brain.color }]}>
-        {active && <BrainView brain={brain} width={width} height={width} mode="feed" onPress={onOpen} />}
+        <BrainView brain={brain} width={width} height={width} mode="feed" live={active} onPress={onOpen} />
       </View>
     </View>
   );
