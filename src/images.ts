@@ -31,7 +31,7 @@ export async function prepareImport(
   uri: string,
   width: number,
   height: number
-): Promise<{ uri: string; width: number; height: number }> {
+): Promise<{ uri: string; width: number; height: number; wallUri?: string }> {
   // Native objects to free right away: a 12 MP photo weighs ~48 MB in memory.
   const native: { release(): void }[] = [];
   try {
@@ -50,9 +50,46 @@ export async function prepareImport(
       native.push(img);
     }
     const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.85 });
-    return { uri: out.uri, width: out.width, height: out.height };
+    const wallUri = await shrinkForWall(img, native);
+    return { uri: out.uri, width: out.width, height: out.height, wallUri };
   } catch {
     return { uri, width, height };
+  } finally {
+    native.forEach((o) => o.release());
+  }
+}
+
+/**
+ * Longest side of the copy shown on the walls. A poster rarely takes more than ~1000 px on
+ * screen: a lighter copy decodes faster and takes 4× less memory than the 2048 px one (which
+ * stays for the editor, where you zoom into the picture).
+ */
+export const WALL_SIDE = 1024;
+
+type Img = Awaited<ReturnType<ReturnType<typeof ImageManipulator.manipulate>['renderAsync']>>;
+
+async function shrinkForWall(img: Img, native: { release(): void }[]) {
+  if (Math.max(img.width, img.height) <= WALL_SIDE) return undefined;
+  const ctx = ImageManipulator.manipulate(img).resize(
+    img.width >= img.height ? { width: WALL_SIDE } : { height: WALL_SIDE }
+  );
+  native.push(ctx);
+  const small = await ctx.renderAsync();
+  native.push(small);
+  return (await small.saveAsync({ format: SaveFormat.JPEG, compress: 0.82 })).uri;
+}
+
+/** Wall copy for an image imported before they existed (undefined if not needed / failed). */
+export async function makeWallCopy(uri: string): Promise<string | undefined> {
+  const native: { release(): void }[] = [];
+  try {
+    const load = ImageManipulator.manipulate(uri);
+    native.push(load);
+    const img = await load.renderAsync();
+    native.push(img);
+    return await shrinkForWall(img, native);
+  } catch {
+    return undefined;
   } finally {
     native.forEach((o) => o.release());
   }

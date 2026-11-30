@@ -20,6 +20,8 @@ type BrainStore = {
   removeItem: (id: string) => void;
   /** One layer up / down among the images it overlaps (see layers.ts). */
   moveLayer: (id: string, dir: 'up' | 'down') => void;
+  /** Attaches a wall copy made in the background (the item may have changed meanwhile). */
+  updateWallUri: (id: string, wallUri: string) => void;
 };
 
 const Ctx = createContext<BrainStore | null>(null);
@@ -124,6 +126,11 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
         })),
       removeItem: (id) => setBrain((b) => ({ ...b, items: b.items.filter((i) => i.id !== id) })),
       moveLayer: (id, dir) => setBrain((b) => ({ ...b, items: moveLayer(b.items, id, dir) })),
+      updateWallUri: (id, wallUri) =>
+        setBrain((b) => ({
+          ...b,
+          items: b.items.map((i) => (i.id === id ? { ...i, wallUri } : i)),
+        })),
     }),
     [brain, ready]
   );

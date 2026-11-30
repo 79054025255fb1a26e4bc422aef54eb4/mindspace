@@ -13,7 +13,13 @@ import { prepareImport } from './images';
 export type PhotoAccess = 'all' | 'limited' | 'denied' | 'undetermined' | 'unavailable';
 
 /** A picture ready to be cut out and stuck on a wall. */
-export type Picked = { uri: string; width: number; height: number; credit?: string };
+export type Picked = {
+  uri: string;
+  width: number;
+  height: number;
+  wallUri?: string;
+  credit?: string;
+};
 
 /** One tile of a grid (library photo or search result). */
 export type Tile = { id: string; thumb: string; width: number; height: number };

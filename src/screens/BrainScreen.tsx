@@ -20,6 +20,7 @@ import { Palette, accent, label } from '../theme';
 import { useStyles } from '../ThemeContext';
 import { FULL_CROP, Item, roomDims, roomSizes } from '../types';
 import { ImageTray } from '../components/ImageTray';
+import { makeWallCopy } from '../images';
 import { layerInfo } from '../layers';
 import { Picked } from '../photos';
 
@@ -29,7 +30,7 @@ export function BrainScreen() {
   const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const { page } = useContext(PagerContext);
-  const { brain, setSize, addItem, updateItem, removeItem, moveLayer } = useBrain();
+  const { brain, setSize, addItem, updateItem, removeItem, moveLayer, updateWallUri } = useBrain();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [panel, setPanel] = useState<'none' | 'size'>('none');
@@ -55,6 +56,19 @@ export function BrainScreen() {
 
   const selected = brain.items.find((i) => i.id === selectedId) ?? null;
   const layers = selected ? layerInfo(brain.items, selected.id) : { above: 0, below: 0 };
+
+  // Images imported before wall copies existed: make theirs quietly, one at a time.
+  const upgrading = useRef(new Set<string>());
+  useEffect(() => {
+    const todo = brain.items.find(
+      (i) => !i.wallUri && i.uri.startsWith('file:') && !upgrading.current.has(i.id)
+    );
+    if (!todo) return;
+    upgrading.current.add(todo.id);
+    makeWallCopy(todo.uri).then((wallUri) => {
+      if (wallUri) updateWallUri(todo.id, wallUri);
+    });
+  }, [brain.items, updateWallUri]);
   const empty = brain.items.length === 0;
 
   // Adding an image opens the drawer (your photos, or image search); the pick goes to the editor.
@@ -74,6 +88,7 @@ export function BrainScreen() {
       item: clampOnWall(brain, {
         id: uid(),
         uri: a.uri,
+        wallUri: a.wallUri,
         imgW,
         imgH,
         credit: a.credit,

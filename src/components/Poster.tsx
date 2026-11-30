@@ -48,31 +48,38 @@ function imageStyle(item: Item, crop: Crop, width: number, height: number): Imag
  * - erased parts: drawn in SVG with a mask, so the wall shows through the holes.
  * `crop` overrides the item's crop (the editor shows the whole picture while cropping).
  */
+/** The file to show on a wall: the light copy when there is one (≤ 1024 px). */
+export const wallSource = (item: Item) => item.wallUri ?? item.uri;
+
 export function PosterImage({
   item,
   width,
   crop = item.crop,
   gloss,
   outline,
+  onWall,
 }: {
   item: Item;
   width: number;
   crop?: Crop;
   gloss?: boolean;
   outline?: boolean;
+  /** On a wall: use the light copy. In the editor (zooming in): the full picture. */
+  onWall?: boolean;
 }) {
+  const src = onWall ? wallSource(item) : item.uri;
   const height = width / itemRatio({ ...item, crop });
   const erased = !!item.erase?.length;
 
   const pic = erased ? (
     // Wrapped in a View so it stacks like the plain image (the web paints bare SVG under siblings).
     <View style={{ width, height }}>
-      <MaskedPicture item={item} crop={crop} width={width} height={height} />
+      <MaskedPicture item={item} src={src} crop={crop} width={width} height={height} />
     </View>
   ) : (
     <View style={{ width, height, overflow: 'hidden', backgroundColor: PEARL }}>
       <Image
-        source={{ uri: item.uri }}
+        source={{ uri: src }}
         contentFit="fill"
         cachePolicy="memory-disk"
         transition={IMAGE_FADE}
@@ -102,11 +109,14 @@ export function PosterImage({
 /** The picture in SVG, cut by a mask: white = visible, erase strokes in black, restore in white. */
 function MaskedPicture({
   item,
+  src,
   crop,
   width,
   height,
 }: {
   item: Item;
+  /** Same picture at any resolution: the mask works in source-image pixels (imgW × imgH). */
+  src: string;
   crop: Crop;
   width: number;
   height: number;
@@ -142,7 +152,7 @@ function MaskedPicture({
       </Defs>
       <G transform={place}>
         <SvgImage
-          href={{ uri: item.uri }}
+          href={{ uri: src }}
           x={0}
           y={0}
           width={imgW}

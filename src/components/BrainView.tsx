@@ -47,7 +47,7 @@ import { PagerContext } from '../store';
 import { TiltDriver, useTilt } from '../tilt';
 import { Brain, Item, itemRatio } from '../types';
 import { tap } from './Glass';
-import { PosterImage } from './Poster';
+import { PosterImage, wallSource } from './Poster';
 import { RoomBackdrop } from './RoomBackdrop';
 
 /**
@@ -116,7 +116,7 @@ const PosterContent = memo(function PosterContent({
   item: Item;
   selected: boolean;
 }) {
-  return <PosterImage item={item} width={POSTER_W} outline={selected} gloss />;
+  return <PosterImage item={item} width={POSTER_W} outline={selected} gloss onWall />;
 });
 
 /** One image on a wall: its 4 corners are projected and the view is warped there, on the UI thread. */
@@ -569,7 +569,7 @@ export function BrainView({
   );
 
   // Fetch every image of the room as soon as it opens, not when you turn to face it.
-  const uris = brain.items.map((i) => i.uri).join('\n');
+  const uris = brain.items.map(wallSource).join('\n');
   useEffect(() => {
     if (uris) prefetchImages(uris.split('\n'));
   }, [uris]);
