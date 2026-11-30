@@ -78,7 +78,108 @@ const brainOf = (key: string, layout: number): Brain => ({
   items: layouts[layout].map(([f, ang, d, h, s, sh], i) => item(`${key}${i}`, f, ang, d, h, s, sh)),
 });
 
-export const people: Person[] = [
+type Social = Pick<Person, 'caption' | 'likes' | 'hoursAgo' | 'commentSetting'> & {
+  comments: [string, string][];
+};
+
+/** Fake captions and comments, so the feed reads like a real one. */
+const social: Record<string, Social> = {
+  u1: {
+    caption: 'ma tête en ce moment : lumière du matin, céramiques et beaucoup trop de bleu',
+    likes: 1248,
+    hoursAgo: 2,
+    commentSetting: 'public',
+    comments: [
+      ['noah', "le mur de gauche c'est exactement mon humeur"],
+      ['yuki', 'on peut habiter ici ?'],
+      ['zoé', 'la forme en arche sur la photo du fond 🤍'],
+    ],
+  },
+  u2: {
+    caption: "Lisbonne, l'océan et les carreaux. Tourne-toi, le meilleur est derrière",
+    likes: 342,
+    hoursAgo: 5,
+    commentSetting: 'public',
+    comments: [
+      ['lea.m', 'le coin des azulejos !!'],
+      ['tom', 'je veux le même'],
+    ],
+  },
+  u3: {
+    caption: 'calme. papier. mousse. un peu de rouge',
+    likes: 5021,
+    hoursAgo: 9,
+    commentSetting: 'followers',
+    comments: [['mia', 'tellement apaisant']],
+  },
+  u4: {
+    caption: 'moodboard pour mon prochain projet, dites-moi ce que vous en pensez',
+    likes: 87,
+    hoursAgo: 14,
+    commentSetting: 'public',
+    comments: [
+      ['kofi', 'les tons chauds marchent trop bien ensemble'],
+      ['lucas', 'grande salle = bonne idée'],
+    ],
+  },
+  u5: {
+    caption: 'tout ce qui me rend heureux, rangé sur quatre murs',
+    likes: 760,
+    hoursAgo: 20,
+    commentSetting: 'off',
+    comments: [],
+  },
+  u6: {
+    caption: "l'hiver arrive, je garde l'été au mur",
+    likes: 2310,
+    hoursAgo: 26,
+    commentSetting: 'public',
+    comments: [['malo', 'vibes']],
+  },
+  u7: {
+    caption: 'couleurs de mon quartier',
+    likes: 431,
+    hoursAgo: 31,
+    commentSetting: 'public',
+    comments: [
+      ['ava', 'magnifique'],
+      ['noah', 'le jaune 🔥'],
+    ],
+  },
+  u8: {
+    caption: 'premier cerveau ! soyez indulgents',
+    likes: 64,
+    hoursAgo: 40,
+    commentSetting: 'public',
+    comments: [['lea.m', 'bienvenue !']],
+  },
+  u9: {
+    caption: 'archi + végétal, mes deux obsessions',
+    likes: 1902,
+    hoursAgo: 52,
+    commentSetting: 'public',
+    comments: [],
+  },
+  u10: {
+    caption: 'fjords et lumière froide',
+    likes: 918,
+    hoursAgo: 70,
+    commentSetting: 'followers',
+    comments: [['yuki', 'cette lumière…']],
+  },
+};
+
+type Base = Pick<Person, 'id' | 'name' | 'place' | 'lat' | 'lon' | 'brain'>;
+const withSocial = (p: Base): Person => {
+  const s = social[p.id];
+  return {
+    ...p,
+    ...s,
+    comments: s.comments.map(([author, text], i) => ({ id: `${p.id}c${i}`, author, text })),
+  };
+};
+
+const base: Base[] = [
   { id: 'u1', name: 'lea.m', place: 'Lyon', lat: 45.76, lon: 4.84, brain: brainOf('lea', 0) },
   { id: 'u2', name: 'noah', place: 'Lisbonne', lat: 38.72, lon: -9.14, brain: brainOf('noah', 1) },
   { id: 'u3', name: 'yuki', place: 'Kyoto', lat: 35.01, lon: 135.77, brain: brainOf('yuki', 2) },
@@ -97,3 +198,5 @@ export const people: Person[] = [
   },
   { id: 'u10', name: 'malo', place: 'Oslo', lat: 59.91, lon: 10.75, brain: brainOf('malo', 1) },
 ];
+
+export const people: Person[] = base.map(withSocial);

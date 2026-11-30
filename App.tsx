@@ -16,6 +16,7 @@ import { Glass, tap } from './src/components/Glass';
 import { BrainScreen } from './src/screens/BrainScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
 import { WorldScreen } from './src/screens/WorldScreen';
+import { SocialProvider } from './src/social';
 import { BrainProvider, PagerContext } from './src/store';
 import { colors } from './src/theme';
 
@@ -51,65 +52,67 @@ export default function App() {
 
   return (
     <BrainProvider>
-      <PagerContext.Provider value={pagerCtx}>
-        <View style={styles.root}>
-          <StatusBar style="dark" />
-          <ScrollView
-            ref={pager}
-            horizontal
-            pagingEnabled
-            scrollEnabled={swipeEnabled}
-            showsHorizontalScrollIndicator={false}
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            onLayout={() => {
-              // Start on the feed (contentOffset is not supported on web).
-              if (!placed.current) {
-                placed.current = true;
-                goTo(HOME, false);
-              } else {
-                goTo(page, false);
-              }
-            }}
-          >
-            <View style={{ width }}>
-              <WorldScreen />
-            </View>
-            <View style={{ width }}>
-              <FeedScreen />
-            </View>
-            <View style={{ width }}>
-              <BrainScreen />
-            </View>
-          </ScrollView>
+      <SocialProvider>
+        <PagerContext.Provider value={pagerCtx}>
+          <View style={styles.root}>
+            <StatusBar style="dark" />
+            <ScrollView
+              ref={pager}
+              horizontal
+              pagingEnabled
+              scrollEnabled={swipeEnabled}
+              showsHorizontalScrollIndicator={false}
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              onLayout={() => {
+                // Start on the feed (contentOffset is not supported on web).
+                if (!placed.current) {
+                  placed.current = true;
+                  goTo(HOME, false);
+                } else {
+                  goTo(page, false);
+                }
+              }}
+            >
+              <View style={{ width }}>
+                <WorldScreen />
+              </View>
+              <View style={{ width }}>
+                <FeedScreen />
+              </View>
+              <View style={{ width }}>
+                <BrainScreen />
+              </View>
+            </ScrollView>
 
-          {/* Top switcher, also the way to change page on desktop web. */}
-          <View style={styles.tabs} pointerEvents="box-none">
-            <Glass radius={999} style={styles.pill}>
-              {PAGES.map((label, i) => (
-                <Pressable
-                  key={label}
-                  onPress={() => {
-                    tap('select');
-                    goTo(i);
-                  }}
-                  style={styles.tab}
-                >
-                  {page === i && (
-                    <LinearGradient
-                      colors={['#3A3D45', '#16171B', '#0B0B0D']}
-                      locations={[0, 0.5, 1]}
-                      style={[StyleSheet.absoluteFill, styles.tabOn]}
-                    />
-                  )}
-                  {page === i && <View style={styles.tabGloss} />}
-                  <Text style={[styles.tabText, page === i && styles.tabTextOn]}>{label}</Text>
-                </Pressable>
-              ))}
-            </Glass>
+            {/* Top switcher, also the way to change page on desktop web. */}
+            <View style={styles.tabs} pointerEvents="box-none">
+              <Glass radius={999} style={styles.pill}>
+                {PAGES.map((label, i) => (
+                  <Pressable
+                    key={label}
+                    onPress={() => {
+                      tap('select');
+                      goTo(i);
+                    }}
+                    style={styles.tab}
+                  >
+                    {page === i && (
+                      <LinearGradient
+                        colors={['#3A3D45', '#16171B', '#0B0B0D']}
+                        locations={[0, 0.5, 1]}
+                        style={[StyleSheet.absoluteFill, styles.tabOn]}
+                      />
+                    )}
+                    {page === i && <View style={styles.tabGloss} />}
+                    <Text style={[styles.tabText, page === i && styles.tabTextOn]}>{label}</Text>
+                  </Pressable>
+                ))}
+              </Glass>
+            </View>
           </View>
-        </View>
-      </PagerContext.Provider>
+        </PagerContext.Provider>
+      </SocialProvider>
     </BrainProvider>
   );
 }

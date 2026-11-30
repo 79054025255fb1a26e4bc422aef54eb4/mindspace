@@ -224,10 +224,10 @@ function PersonSheet({ person, onClose }: { person: Person | null; onClose: () =
           <View style={{ alignItems: 'center', paddingBottom: 40 }}>
             {!visiting && (
               <BrainPost
-                name={person.name}
-                place={person.place}
-                brain={person.brain}
+                person={person}
                 width={postW}
+                height={postW}
+                rounded
                 onOpen={() => setVisiting(true)}
               />
             )}

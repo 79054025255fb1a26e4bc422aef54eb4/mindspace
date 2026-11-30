@@ -23,7 +23,8 @@ export function FeedScreen() {
   const [visible, setVisible] = useState<Set<string>>(new Set([people[0].id]));
   const [open, setOpen] = useState<Person | null>(null);
   const { page } = useContext(PagerContext);
-  const cardW = Math.min(width, 560) - 32;
+  // Posts take the whole width, like a photo feed (capped on tablets / desktop web).
+  const postW = Math.min(width, 600);
 
   // Only posts on screen are animated (tilt + camera easing). The next ones start downloading
   // their images now, so they are ready when you scroll to them.
@@ -39,7 +40,7 @@ export function FeedScreen() {
       <FlatList
         data={people}
         keyExtractor={(p) => p.id}
-        contentContainerStyle={{ paddingTop: 110, paddingBottom: 60, alignItems: 'center' }}
+        contentContainerStyle={{ paddingTop: 104, paddingBottom: 60, alignItems: 'center' }}
         showsVerticalScrollIndicator={false}
         viewabilityConfig={{ itemVisiblePercentThreshold: 40 }}
         onViewableItemsChanged={onViewable}
@@ -47,10 +48,8 @@ export function FeedScreen() {
         renderItem={({ item }) => (
           <View style={styles.card}>
             <BrainPost
-              name={item.name}
-              place={item.place}
-              brain={item.brain}
-              width={cardW}
+              person={item}
+              width={postW}
               active={page === 1 && visible.has(item.id) && !open}
               onOpen={() => setOpen(item)}
             />
@@ -64,5 +63,5 @@ export function FeedScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.feed },
-  card: { marginBottom: 36 },
+  card: { marginBottom: 28 },
 });

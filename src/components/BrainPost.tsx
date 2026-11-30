@@ -1,56 +1,226 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import React, { useRef, useState } from 'react';
+import { Animated, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { formatAgo, formatCount, useSocial } from '../social';
 import { accent, colors, label, radius } from '../theme';
-import { Brain } from '../types';
+import { Person } from '../types';
 import { BrainView } from './BrainView';
+import { tap } from './Glass';
+import { CommentsSheet } from './CommentsSheet';
+
+/** How many comments are previewed under a post. */
+const PREVIEW = 2;
 
 /**
- * A brain shown like a post: pseudo + place on top, then a square you can look around in.
- * When `active` is false (off-screen in the feed) the view is static: no tilt, no animation loop.
+ * A brain shown like an Instagram post: pseudo + place on top, the room you can look around in,
+ * then like / comment / share / save, the description and a preview of the comments.
+ * When `active` is false (off-screen in the feed) the room is static: no tilt, no animation loop.
  */
 export function BrainPost({
-  name,
-  place,
-  brain,
+  person,
   width,
+  height = Math.round(width * 1.25),
+  rounded,
   active = true,
   onOpen,
 }: {
-  name: string;
-  place: string;
-  brain: Brain;
+  person: Person;
   width: number;
+  /** Height of the room. Defaults to a 4:5 portrait, like a feed photo. */
+  height?: number;
+  rounded?: boolean;
   active?: boolean;
   onOpen?: () => void;
 }) {
+  const social = useSocial();
+  const liked = social.isLiked(person.id);
+  const saved = social.isSaved(person.id);
+  const comments = social.commentsOf(person);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [fullCaption, setFullCaption] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const share = async () => {
+    const message = `Viens dans la tête de ${person.name} sur Mindspace`;
+    try {
+      if (Platform.OS === 'web') throw new Error('web');
+      await Share.share({ message });
+    } catch {
+      try {
+        await navigator.clipboard?.writeText(message);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1600);
+      } catch {}
+    }
+  };
+
   return (
     <View style={{ width }}>
       <View style={styles.meta}>
         <View style={styles.avatar}>
+          <Text style={styles.initial}>{person.name[0].toUpperCase()}</Text>
           <View style={styles.live} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.name}>{name}</Text>
-          <Text style={styles.place}>{place}</Text>
+          <Text style={styles.name}>{person.name}</Text>
+          <Text style={styles.place}>{person.place}</Text>
         </View>
+        <Text style={styles.ago}>{formatAgo(person.hoursAgo)}</Text>
       </View>
-      <View style={[styles.square, { width, height: width }]}>
+
+      <View style={[styles.room, { width, height }, rounded && styles.roomRounded]}>
         <BrainView
-          brain={brain}
+          brain={person.brain}
           width={width}
-          height={width}
+          height={height}
           mode="feed"
           live={active}
           onPress={onOpen}
         />
+        <View style={styles.badge} pointerEvents="none">
+          <Text style={styles.badgeText}>360°</Text>
+        </View>
       </View>
+
+      <View style={styles.body}>
+        <View style={styles.actions}>
+          <Action
+            icon={liked ? 'heart' : 'heart-outline'}
+            color={liked ? '#FF3B5C' : colors.ink}
+            label={liked ? 'Je n’aime plus' : 'J’aime'}
+            pop
+            onPress={() => {
+              tap(liked ? 'light' : 'medium');
+              social.toggleLike(person.id);
+            }}
+          />
+          <Action
+            icon="chatbubble-outline"
+            label="Commenter"
+            onPress={() => setCommentsOpen(true)}
+          />
+          <Action icon="paper-plane-outline" label="Partager" onPress={share} />
+          <View style={{ flex: 1 }} />
+          {copied && <Text style={[label, { marginRight: 8 }]}>Lien copié</Text>}
+          <Action
+            icon={saved ? 'bookmark' : 'bookmark-outline'}
+            label={saved ? 'Retirer des enregistrements' : 'Enregistrer'}
+            pop
+            onPress={() => {
+              tap('select');
+              social.toggleSave(person.id);
+            }}
+          />
+        </View>
+
+        <Text style={styles.likes}>{formatCount(person.likes + (liked ? 1 : 0))} j’aime</Text>
+
+        <Text
+          style={styles.caption}
+          numberOfLines={fullCaption ? undefined : 2}
+          onPress={() => setFullCaption((f) => !f)}
+        >
+          <Text style={styles.bold}>{person.name} </Text>
+          {person.caption}
+        </Text>
+
+        {person.commentSetting === 'off' ? (
+          <Text style={styles.muted}>Commentaires désactivés</Text>
+        ) : (
+          <>
+            {comments.length > PREVIEW && (
+              <Pressable onPress={() => setCommentsOpen(true)} hitSlop={6}>
+                <Text style={styles.muted}>Voir les {comments.length} commentaires</Text>
+              </Pressable>
+            )}
+            {comments.slice(-PREVIEW).map((c) => (
+              <Text key={c.id} style={styles.comment} numberOfLines={1}>
+                <Text style={styles.bold}>{c.author} </Text>
+                {c.text}
+              </Text>
+            ))}
+            <Pressable onPress={() => setCommentsOpen(true)} hitSlop={6}>
+              <Text style={styles.muted}>
+                {person.commentSetting === 'followers'
+                  ? 'Commentaires réservés à ses abonnés'
+                  : 'Ajouter un commentaire…'}
+              </Text>
+            </Pressable>
+          </>
+        )}
+      </View>
+
+      <CommentsSheet person={commentsOpen ? person : null} onClose={() => setCommentsOpen(false)} />
     </View>
   );
 }
 
+/** One icon of the action row; `pop` makes it bounce when toggled (like, save). */
+function Action({
+  icon,
+  label: a11y,
+  color = colors.ink,
+  pop,
+  onPress,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  color?: string;
+  pop?: boolean;
+  onPress: () => void;
+}) {
+  const s = useRef(new Animated.Value(1)).current;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      hitSlop={8}
+      onPressIn={() =>
+        Animated.spring(s, { toValue: 0.85, useNativeDriver: true, speed: 50 }).start()
+      }
+      onPressOut={() =>
+        Animated.spring(s, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 14 }).start()
+      }
+      onPress={() => {
+        if (pop) {
+          s.setValue(1.3);
+          Animated.spring(s, {
+            toValue: 1,
+            useNativeDriver: true,
+            speed: 18,
+            bounciness: 16,
+          }).start();
+        }
+        onPress();
+      }}
+      style={styles.action}
+    >
+      <Animated.View style={{ transform: [{ scale: s }] }}>
+        <Ionicons name={icon} size={26} color={color} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface },
+  meta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+  },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(20,30,60,0.12)',
+  },
+  initial: { fontSize: 14, fontWeight: '700', color: colors.ink },
   live: {
     position: 'absolute',
     right: -1,
@@ -64,11 +234,31 @@ const styles = StyleSheet.create({
   },
   name: { fontSize: 15, fontWeight: '600', color: colors.ink },
   place: { ...label, marginTop: 2 },
-  square: {
+  room: { overflow: 'hidden', backgroundColor: '#F2F2F0' },
+  roomRounded: {
     borderRadius: radius.lg,
-    overflow: 'hidden',
-    backgroundColor: '#F2F2F0',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(20,30,60,0.12)',
   },
+  badge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.78)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(20,30,60,0.12)',
+  },
+  badgeText: { ...label, fontSize: 9.5, color: colors.ink },
+  body: { paddingHorizontal: 14, paddingTop: 6, gap: 5 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginLeft: -2 },
+  action: { paddingVertical: 4 },
+  ago: { fontSize: 13, color: colors.muted },
+  likes: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  caption: { fontSize: 14, lineHeight: 19, color: colors.ink },
+  bold: { fontWeight: '700' },
+  comment: { fontSize: 14, lineHeight: 19, color: colors.ink },
+  muted: { fontSize: 14, color: colors.muted },
 });

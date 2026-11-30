@@ -37,6 +37,11 @@ export type Brain = {
   items: Item[];
 };
 
+/** Who can comment on a brain (set by its owner). */
+export type CommentSetting = 'public' | 'followers' | 'off';
+
+export type Comment = { id: string; author: string; text: string };
+
 /** Someone else. lat/lon is a point they chose, never their real location. */
 export type Person = {
   id: string;
@@ -45,6 +50,13 @@ export type Person = {
   lat: number;
   lon: number;
   brain: Brain;
+  /** Description written when the brain was published. */
+  caption: string;
+  likes: number;
+  /** Published this many hours ago. */
+  hoursAgo: number;
+  comments: Comment[];
+  commentSetting: CommentSetting;
 };
 
 export const formatRatio: Record<Format, number> = {
