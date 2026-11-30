@@ -35,7 +35,14 @@ export function BrainPost({
         </View>
       </View>
       <View style={[styles.square, { width, height: width }]}>
-        <BrainView brain={brain} width={width} height={width} mode="feed" live={active} onPress={onOpen} />
+        <BrainView
+          brain={brain}
+          width={width}
+          height={width}
+          mode="feed"
+          live={active}
+          onPress={onOpen}
+        />
       </View>
     </View>
   );

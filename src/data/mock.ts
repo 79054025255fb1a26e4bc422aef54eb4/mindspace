@@ -19,7 +19,7 @@ const item = (
   _dist: number,
   height: number,
   size: number,
-  shape: Item['shape'] = 'rounded',
+  shape: Item['shape'] = 'rounded'
 ): Item => {
   const [w, h] = SIZES[format];
   const a = (angleDeg * Math.PI) / 180;
@@ -86,6 +86,13 @@ export const people: Person[] = [
   { id: 'u6', name: 'zoé', place: 'Montréal', lat: 45.5, lon: -73.57, brain: brainOf('zoe', 2) },
   { id: 'u7', name: 'kofi', place: 'Accra', lat: 5.6, lon: -0.19, brain: brainOf('kofi', 1) },
   { id: 'u8', name: 'mia', place: 'Sydney', lat: -33.87, lon: 151.21, brain: brainOf('mia', 0) },
-  { id: 'u9', name: 'lucas', place: 'São Paulo', lat: -23.55, lon: -46.63, brain: brainOf('lucas', 2) },
+  {
+    id: 'u9',
+    name: 'lucas',
+    place: 'São Paulo',
+    lat: -23.55,
+    lon: -46.63,
+    brain: brainOf('lucas', 2),
+  },
   { id: 'u10', name: 'malo', place: 'Oslo', lat: 59.91, lon: 10.75, brain: brainOf('malo', 1) },
 ];

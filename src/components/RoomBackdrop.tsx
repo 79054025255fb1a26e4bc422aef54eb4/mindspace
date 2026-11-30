@@ -28,7 +28,9 @@ export function RoomBackdrop({ v, cam, brain }: { v: View; cam: Camera; brain: B
 
   const face = (key: keyof typeof faces, fill: string) => {
     const pts = polygon(v, cam, faces[key]);
-    return pts ? <Polygon key={key} points={pts} fill={fill} stroke="rgba(20,30,60,0.045)" strokeWidth={0.8} /> : null;
+    return pts ? (
+      <Polygon key={key} points={pts} fill={fill} stroke="rgba(20,30,60,0.045)" strokeWidth={0.8} />
+    ) : null;
   };
 
   // Pearly line along the bottom of the four walls.

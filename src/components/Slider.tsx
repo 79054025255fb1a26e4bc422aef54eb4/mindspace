@@ -39,20 +39,27 @@ export function Slider({
         },
         onPanResponderMove: (_, g) => {
           const l = live.current;
-          const v = Math.min(l.max, Math.max(l.min, start.current + (g.dx / l.w) * (l.max - l.min)));
+          const v = Math.min(
+            l.max,
+            Math.max(l.min, start.current + (g.dx / l.w) * (l.max - l.min))
+          );
           last.current = v;
           l.onChange(v);
         },
         onPanResponderRelease: () => live.current.onDone?.(last.current),
       }),
-    [],
+    []
   );
 
   const t = (value - min) / (max - min);
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.hit} onLayout={(e) => setW(e.nativeEvent.layout.width)} {...responder.panHandlers}>
+      <View
+        style={styles.hit}
+        onLayout={(e) => setW(e.nativeEvent.layout.width)}
+        {...responder.panHandlers}
+      >
         <View style={styles.track} pointerEvents="none">
           <View style={[styles.fill, { width: `${t * 100}%` }]} />
         </View>
@@ -66,7 +73,14 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   label: { width: 72, fontSize: 13, color: '#5A606B', fontWeight: '600' },
   hit: { flex: 1, height: 32, justifyContent: 'center' },
-  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.7)', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,60,120,0.15)' },
+  track: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,60,120,0.15)',
+  },
   fill: { height: 6, backgroundColor: '#16171B' },
   knob: {
     position: 'absolute',

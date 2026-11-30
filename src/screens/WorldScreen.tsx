@@ -94,7 +94,7 @@ export function WorldScreen() {
           interacting.current = false;
         },
       }),
-    [],
+    []
   );
 
   const projection = useMemo(
@@ -104,7 +104,7 @@ export function WorldScreen() {
         .translate([size / 2, size / 2])
         .rotate([rot[0], rot[1], 0])
         .clipAngle(90),
-    [rot, zoom, size, baseR],
+    [rot, zoom, size, baseR]
   );
   const path = useMemo(() => geoPath(projection), [projection]);
   const center: [number, number] = [-rot[0], -rot[1]];
@@ -138,7 +138,9 @@ export function WorldScreen() {
     <View style={styles.screen}>
       <View style={styles.header}>
         <Text style={type.title}>Le monde</Text>
-        <Text style={type.caption}>{people.length} cerveaux à visiter · fais tourner, touche un point</Text>
+        <Text style={type.caption}>
+          {people.length} cerveaux à visiter · fais tourner, touche un point
+        </Text>
       </View>
 
       <View
@@ -161,9 +163,27 @@ export function WorldScreen() {
               const on = selected?.id === p.id;
               return (
                 <G key={p.id}>
-                  <Circle cx={xy[0]} cy={xy[1]} r={14} fill="transparent" onPress={() => flyTo(p)} />
-                  <Circle cx={xy[0]} cy={xy[1]} r={on ? 8 : 5.5} fill="#fff" onPress={() => flyTo(p)} />
-                  <Circle cx={xy[0]} cy={xy[1]} r={on ? 5 : 3.5} fill={colors.dot} onPress={() => flyTo(p)} />
+                  <Circle
+                    cx={xy[0]}
+                    cy={xy[1]}
+                    r={14}
+                    fill="transparent"
+                    onPress={() => flyTo(p)}
+                  />
+                  <Circle
+                    cx={xy[0]}
+                    cy={xy[1]}
+                    r={on ? 8 : 5.5}
+                    fill="#fff"
+                    onPress={() => flyTo(p)}
+                  />
+                  <Circle
+                    cx={xy[0]}
+                    cy={xy[1]}
+                    r={on ? 5 : 3.5}
+                    fill={colors.dot}
+                    onPress={() => flyTo(p)}
+                  />
                 </G>
               );
             })}
@@ -221,12 +241,41 @@ function PersonSheet({ person, onClose }: { person: Person | null; onClose: () =
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', paddingTop: 110 },
-  header: { alignSelf: 'stretch', paddingHorizontal: 20, marginBottom: 12, maxWidth: 560, width: '100%', marginHorizontal: 'auto' },
+  header: {
+    alignSelf: 'stretch',
+    paddingHorizontal: 20,
+    marginBottom: 12,
+    maxWidth: 560,
+    width: '100%',
+    marginHorizontal: 'auto',
+  },
   zoomRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  round: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
   roundText: { fontSize: 20, color: colors.ink },
   privacy: { textAlign: 'center', paddingHorizontal: 32, marginTop: 14 },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 12, maxHeight: '88%' },
-  grip: { width: 36, height: 5, borderRadius: 3, backgroundColor: colors.line, alignSelf: 'center', marginBottom: 14 },
+  sheet: {
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    paddingTop: 12,
+    maxHeight: '88%',
+  },
+  grip: {
+    width: 36,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.line,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
 });

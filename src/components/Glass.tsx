@@ -2,13 +2,25 @@ import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useRef } from 'react';
-import { Animated, Platform, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { colors } from '../theme';
 
 export const tap = (kind: 'light' | 'medium' | 'select' = 'light') => {
   if (Platform.OS === 'web') return;
   if (kind === 'select') Haptics.selectionAsync().catch(() => {});
-  else Haptics.impactAsync(kind === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  else
+    Haptics.impactAsync(
+      kind === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light
+    ).catch(() => {});
 };
 
 /**
@@ -28,7 +40,10 @@ export function Glass({
 }) {
   return (
     <View style={[styles.shadow, { borderRadius: radius }, style]}>
-      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} pointerEvents="none">
+      <View
+        style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}
+        pointerEvents="none"
+      >
         <BlurView intensity={intensity} tint="light" style={StyleSheet.absoluteFill} />
         <LinearGradient
           colors={['rgba(255,255,255,0.82)', 'rgba(255,255,255,0.45)', 'rgba(244,246,255,0.6)']}
@@ -58,7 +73,8 @@ function Bouncy({
   accessibilityLabel?: string;
 }) {
   const s = useRef(new Animated.Value(1)).current;
-  const to = (v: number) => Animated.spring(s, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 12 }).start();
+  const to = (v: number) =>
+    Animated.spring(s, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 12 }).start();
   return (
     <Pressable
       disabled={disabled}
@@ -115,8 +131,15 @@ export function PrimaryButton({
   return (
     <Bouncy onPress={onPress} style={[styles.primaryShadow, style]}>
       <View style={[styles.primary, big && styles.primaryBig]}>
-        <LinearGradient colors={['#3A3D45', '#16171B', '#0B0B0D']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
-        <LinearGradient colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.02)']} style={styles.primaryGloss} />
+        <LinearGradient
+          colors={['#3A3D45', '#16171B', '#0B0B0D']}
+          locations={[0, 0.5, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.02)']}
+          style={styles.primaryGloss}
+        />
         <View style={styles.primaryRim} />
         <Text style={[styles.primaryLabel, big && { fontSize: 16 }]}>{label}</Text>
       </View>
@@ -125,10 +148,23 @@ export function PrimaryButton({
 }
 
 /** Round glass icon button (e.g. +, −, ✕). */
-export function GlassIcon({ icon, onPress, size = 46, label }: { icon: string; onPress?: () => void; size?: number; label?: string }) {
+export function GlassIcon({
+  icon,
+  onPress,
+  size = 46,
+  label,
+}: {
+  icon: string;
+  onPress?: () => void;
+  size?: number;
+  label?: string;
+}) {
   return (
     <Bouncy onPress={onPress} accessibilityLabel={label}>
-      <Glass radius={size / 2} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Glass
+        radius={size / 2}
+        style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
+      >
         <Text style={{ fontSize: size * 0.42, color: colors.ink }}>{icon}</Text>
       </Glass>
     </Bouncy>
@@ -162,7 +198,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryBig: { paddingHorizontal: 26, paddingVertical: 15 },
-  primaryGloss: { position: 'absolute', left: 3, right: 3, top: 1, height: '50%', borderRadius: 999 },
-  primaryRim: { ...StyleSheet.absoluteFill, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  primaryGloss: {
+    position: 'absolute',
+    left: 3,
+    right: 3,
+    top: 1,
+    height: '50%',
+    borderRadius: 999,
+  },
+  primaryRim: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+  },
   primaryLabel: { fontSize: 15, fontWeight: '600', color: '#fff', letterSpacing: -0.2 },
 });

@@ -38,7 +38,7 @@ export default function App() {
     (i: number, animated = true) => {
       pager.current?.scrollTo({ x: i * width, animated });
     },
-    [width],
+    [width]
   );
 
   // Derive the active tab from the scroll position so it is always in sync.

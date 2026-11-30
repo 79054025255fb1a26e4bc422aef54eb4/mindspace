@@ -77,7 +77,10 @@ function toCam(cam: Camera, p: V3): V3 {
   return [X, dy * cp - Zf * sp, Zf * cp + dy * sp];
 }
 
-const toScreen = (v: View, q: V3) => ({ x: v.cx + (q[0] * v.f) / q[2], y: v.cy - (q[1] * v.f) / q[2] });
+const toScreen = (v: View, q: V3) => ({
+  x: v.cx + (q[0] * v.f) / q[2],
+  y: v.cy - (q[1] * v.f) / q[2],
+});
 
 /** World point → screen. `k` = pixels per meter at that depth. Null when behind you. */
 export function project(v: View, cam: Camera, px: number, py: number, pz: number) {
@@ -140,12 +143,42 @@ export function roomFaces(brain: Brain) {
   const B = -d / 2;
   const F = d / 2;
   return {
-    floor: [[L, 0, B], [R, 0, B], [R, 0, F], [L, 0, F]] as V3[],
-    ceiling: [[L, h, B], [R, h, B], [R, h, F], [L, h, F]] as V3[],
-    north: [[L, 0, B], [R, 0, B], [R, h, B], [L, h, B]] as V3[],
-    south: [[L, 0, F], [R, 0, F], [R, h, F], [L, h, F]] as V3[],
-    west: [[L, 0, B], [L, 0, F], [L, h, F], [L, h, B]] as V3[],
-    east: [[R, 0, B], [R, 0, F], [R, h, F], [R, h, B]] as V3[],
+    floor: [
+      [L, 0, B],
+      [R, 0, B],
+      [R, 0, F],
+      [L, 0, F],
+    ] as V3[],
+    ceiling: [
+      [L, h, B],
+      [R, h, B],
+      [R, h, F],
+      [L, h, F],
+    ] as V3[],
+    north: [
+      [L, 0, B],
+      [R, 0, B],
+      [R, h, B],
+      [L, h, B],
+    ] as V3[],
+    south: [
+      [L, 0, F],
+      [R, 0, F],
+      [R, h, F],
+      [L, h, F],
+    ] as V3[],
+    west: [
+      [L, 0, B],
+      [L, 0, F],
+      [L, h, F],
+      [L, h, B],
+    ] as V3[],
+    east: [
+      [R, 0, B],
+      [R, 0, F],
+      [R, h, F],
+      [R, h, B],
+    ] as V3[],
   };
 }
 
@@ -158,13 +191,33 @@ export function wallBasis(brain: Brain, wall: Wall) {
   const { w, d } = roomDims[brain.size];
   switch (wall) {
     case 'north':
-      return { origin: [0, 0, -d / 2] as V3, right: [1, 0, 0] as V3, normal: [0, 0, 1] as V3, half: w / 2 };
+      return {
+        origin: [0, 0, -d / 2] as V3,
+        right: [1, 0, 0] as V3,
+        normal: [0, 0, 1] as V3,
+        half: w / 2,
+      };
     case 'east':
-      return { origin: [w / 2, 0, 0] as V3, right: [0, 0, 1] as V3, normal: [-1, 0, 0] as V3, half: d / 2 };
+      return {
+        origin: [w / 2, 0, 0] as V3,
+        right: [0, 0, 1] as V3,
+        normal: [-1, 0, 0] as V3,
+        half: d / 2,
+      };
     case 'south':
-      return { origin: [0, 0, d / 2] as V3, right: [-1, 0, 0] as V3, normal: [0, 0, -1] as V3, half: w / 2 };
+      return {
+        origin: [0, 0, d / 2] as V3,
+        right: [-1, 0, 0] as V3,
+        normal: [0, 0, -1] as V3,
+        half: w / 2,
+      };
     case 'west':
-      return { origin: [-w / 2, 0, 0] as V3, right: [0, 0, -1] as V3, normal: [1, 0, 0] as V3, half: d / 2 };
+      return {
+        origin: [-w / 2, 0, 0] as V3,
+        right: [0, 0, -1] as V3,
+        normal: [1, 0, 0] as V3,
+        half: d / 2,
+      };
   }
 }
 
@@ -218,7 +271,11 @@ export function itemCorners(brain: Brain, item: Item, grow = 1): V3[] {
   const c = itemCenter(brain, item);
   const hh = (item.size * grow) / 2;
   const hw = hh * formatRatio[item.format];
-  const at = (sx: number, sy: number): V3 => [c[0] + b.right[0] * hw * sx, c[1] + hh * sy, c[2] + b.right[2] * hw * sx];
+  const at = (sx: number, sy: number): V3 => [
+    c[0] + b.right[0] * hw * sx,
+    c[1] + hh * sy,
+    c[2] + b.right[2] * hw * sx,
+  ];
   return [at(-1, 1), at(1, 1), at(1, -1), at(-1, -1)];
 }
 

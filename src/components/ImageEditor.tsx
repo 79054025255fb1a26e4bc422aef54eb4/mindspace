@@ -39,7 +39,17 @@ const SHAPES: { key: CutShape; label: string }[] = [
  * The image as it will appear in the brain: cut shape + crop.
  * `gloss` adds the Aero sheen, `outline` a glowing white ring for the selection.
  */
-export function CutPreview({ item, width, outline, gloss }: { item: Item; width: number; outline?: boolean; gloss?: boolean }) {
+export function CutPreview({
+  item,
+  width,
+  outline,
+  gloss,
+}: {
+  item: Item;
+  width: number;
+  outline?: boolean;
+  gloss?: boolean;
+}) {
   const height = width / formatRatio[item.format];
   const r = cornerRadii(item.shape, width, height);
   const radii = {
@@ -55,7 +65,13 @@ export function CutPreview({ item, width, outline, gloss }: { item: Item; width:
         resizeMode="cover"
         style={[
           StyleSheet.absoluteFill,
-          { transform: [{ translateX: item.x * width }, { translateY: item.y * height }, { scale: item.scale }] },
+          {
+            transform: [
+              { translateX: item.x * width },
+              { translateY: item.y * height },
+              { scale: item.scale },
+            ],
+          },
         ]}
       />
       {gloss && (
@@ -150,15 +166,24 @@ export function ImageEditor({
           }
         },
       }),
-    [],
+    []
   );
 
   if (!draft) return null;
 
-  const chips = <T extends string>(opts: { key: T; label: string }[], current: T, pick: (k: T) => void) => (
+  const chips = <T extends string>(
+    opts: { key: T; label: string }[],
+    current: T,
+    pick: (k: T) => void
+  ) => (
     <View style={styles.row}>
       {opts.map((o) => (
-        <GlassButton key={o.key} label={o.label} active={current === o.key} onPress={() => pick(o.key)} />
+        <GlassButton
+          key={o.key}
+          label={o.label}
+          active={current === o.key}
+          onPress={() => pick(o.key)}
+        />
       ))}
     </View>
   );
@@ -166,7 +191,10 @@ export function ImageEditor({
   return (
     <Modal visible={!!item} animationType="fade" onRequestClose={onClose}>
       <View style={styles.screen}>
-        <LinearGradient colors={['#FFFFFF', '#F1F2F6', '#E9ECF5']} style={StyleSheet.absoluteFill} />
+        <LinearGradient
+          colors={['#FFFFFF', '#F1F2F6', '#E9ECF5']}
+          style={StyleSheet.absoluteFill}
+        />
         <View style={styles.top}>
           <GlassButton label="Annuler" onPress={onClose} />
           <Text style={label}>Découpe</Text>
@@ -177,15 +205,25 @@ export function ImageEditor({
           <View {...responder.panHandlers}>
             <CutPreview item={draft} width={frameW} gloss />
           </View>
-          <Text style={[type.caption, { marginTop: 14 }]}>Glisse pour déplacer · pince pour zoomer</Text>
+          <Text style={[type.caption, { marginTop: 14 }]}>
+            Glisse pour déplacer · pince pour zoomer
+          </Text>
         </View>
 
         <View style={styles.controls}>
           {chips(SHAPES, draft.shape, (shape) => set({ shape }))}
           {chips(FORMATS, draft.format, (format) => set({ format }))}
           <View style={styles.row}>
-            <GlassIcon icon="−" label="Dézoomer" onPress={() => set({ scale: draft.scale - 0.25 })} />
-            <GlassIcon icon="⟲" label="Réinitialiser" onPress={() => set({ scale: 1, x: 0, y: 0 })} />
+            <GlassIcon
+              icon="−"
+              label="Dézoomer"
+              onPress={() => set({ scale: draft.scale - 0.25 })}
+            />
+            <GlassIcon
+              icon="⟲"
+              label="Réinitialiser"
+              onPress={() => set({ scale: 1, x: 0, y: 0 })}
+            />
             <GlassIcon icon="+" label="Zoomer" onPress={() => set({ scale: draft.scale + 0.25 })} />
           </View>
         </View>
@@ -197,7 +235,12 @@ export function ImageEditor({
 const styles = StyleSheet.create({
   edge: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)' },
   screen: { flex: 1, backgroundColor: '#F1F2F6', paddingTop: 60, paddingBottom: 40 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16 },
+  top: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
   link: { fontSize: 16, color: colors.ink },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   controls: { alignItems: 'center', gap: 14 },

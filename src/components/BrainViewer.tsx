@@ -18,7 +18,14 @@ export function BrainViewer({ person, onClose }: { person: Person | null; onClos
   return (
     <Modal visible animationType="fade" onRequestClose={onClose}>
       <View style={styles.screen}>
-        <BrainView brain={person.brain} width={width} height={height} mode="view" spawn camRef={cam} />
+        <BrainView
+          brain={person.brain}
+          width={width}
+          height={height}
+          mode="view"
+          spawn
+          camRef={cam}
+        />
         <View style={styles.top} pointerEvents="box-none">
           <Glass radius={22} style={styles.who}>
             <Text style={styles.name}>{person.name}</Text>

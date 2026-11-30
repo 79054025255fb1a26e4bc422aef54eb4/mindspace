@@ -55,13 +55,17 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
       brain,
       ready,
       // Changing the room size keeps every image on its wall, nudged back inside if needed.
-      setSize: (size) => setBrain((b) => ({ size, items: b.items.map((i) => clampOnWall({ ...b, size }, i)) })),
+      setSize: (size) =>
+        setBrain((b) => ({ size, items: b.items.map((i) => clampOnWall({ ...b, size }, i)) })),
       addItem: (item) => setBrain((b) => ({ ...b, items: [...b.items, item] })),
       updateItem: (item) =>
-        setBrain((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? clampOnWall(b, item) : i)) })),
+        setBrain((b) => ({
+          ...b,
+          items: b.items.map((i) => (i.id === item.id ? clampOnWall(b, item) : i)),
+        })),
       removeItem: (id) => setBrain((b) => ({ ...b, items: b.items.filter((i) => i.id !== id) })),
     }),
-    [brain, ready],
+    [brain, ready]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -74,7 +78,9 @@ export function useBrain() {
 }
 
 /** Lets a screen temporarily lock the horizontal swipe (e.g. while looking around a brain). */
-export const PagerContext = createContext<{ setSwipeEnabled: (on: boolean) => void; page: number }>({
-  setSwipeEnabled: () => {},
-  page: 1,
-});
+export const PagerContext = createContext<{ setSwipeEnabled: (on: boolean) => void; page: number }>(
+  {
+    setSwipeEnabled: () => {},
+    page: 1,
+  }
+);

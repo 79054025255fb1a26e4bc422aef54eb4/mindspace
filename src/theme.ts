@@ -31,7 +31,11 @@ export const type = {
 };
 
 /** Retro-futurist touch: small technical labels in a monospace face. */
-export const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, Menlo, monospace' });
+export const mono = Platform.select({
+  ios: 'Menlo',
+  android: 'monospace',
+  default: 'ui-monospace, Menlo, monospace',
+});
 
 /** One accent only, used sparingly (LED strip, selection, live dots). */
 export const accent = '#5B7CFF';

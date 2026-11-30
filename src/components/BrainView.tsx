@@ -1,6 +1,13 @@
 import { DeviceMotion } from 'expo-sensors';
 import React, { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { GestureResponderEvent, PanResponder, Platform, StyleSheet, View, ViewStyle } from 'react-native';
+import {
+  GestureResponderEvent,
+  PanResponder,
+  Platform,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from 'react-native';
 import {
   CameraTarget,
   cameraFor,
@@ -91,7 +98,9 @@ export function BrainView({
 
   // The eased camera (what we draw) and the clock, both advanced every frame.
   const eased = useRef<CameraTarget>(
-    spawn ? { yaw: target.current!.yaw - 0.7, pitch: 0.75, dolly: -1.5, spin: 0 } : { ...target.current! },
+    spawn
+      ? { yaw: target.current!.yaw - 0.7, pitch: 0.75, dolly: -1.5, spin: 0 }
+      : { ...target.current! }
   );
   const [frame, setFrame] = useState({ cam: cameraFor(eased.current, tilt.current, brain), t: 0 });
   const t0 = useRef(Date.now());
@@ -118,10 +127,19 @@ export function BrainView({
       // Only re-render when something actually moved (or a pop-in is playing): saves battery.
       const moved =
         Number.isNaN(last.yaw) ||
-        Math.abs(e.yaw - last.yaw) + Math.abs(e.pitch - last.pitch) + Math.abs(e.dolly - last.dolly) > 0.00005 ||
+        Math.abs(e.yaw - last.yaw) +
+          Math.abs(e.pitch - last.pitch) +
+          Math.abs(e.dolly - last.dolly) >
+          0.00005 ||
         Math.abs(tilt.current.x - last.tx) + Math.abs(tilt.current.y - last.ty) > 0.0005;
       if (moved || t - lastBorn.current < 0.7) {
-        last = { yaw: e.yaw, pitch: e.pitch, dolly: e.dolly, tx: tilt.current.x, ty: tilt.current.y };
+        last = {
+          yaw: e.yaw,
+          pitch: e.pitch,
+          dolly: e.dolly,
+          tx: tilt.current.x,
+          ty: tilt.current.y,
+        };
         setFrame({ cam: cameraFor(e, tilt.current, brainRef.current), t });
       }
       id = requestAnimationFrame(tick);
@@ -193,9 +211,27 @@ export function BrainView({
     return out.sort((a, b) => b.depth - a.depth); // far first
   }, [brain, dragged, v, cam, t]);
 
-  const live2 = useRef({ brain, mode, selectedId, onSelect, onMoveItem, onPress, dragged, drawables, v });
+  const live2 = useRef({
+    brain,
+    mode,
+    selectedId,
+    onSelect,
+    onMoveItem,
+    onPress,
+    dragged,
+    drawables,
+    v,
+  });
   live2.current = { brain, mode, selectedId, onSelect, onMoveItem, onPress, dragged, drawables, v };
-  const start = useRef({ yaw: 0, pitch: 0, dolly: 0, dist: 0, moved: false, item: null as Item | null, az: 0 });
+  const start = useRef({
+    yaw: 0,
+    pitch: 0,
+    dolly: 0,
+    dist: 0,
+    moved: false,
+    item: null as Item | null,
+    az: 0,
+  });
 
   /** Front-most image under the finger. */
   const pick = (x: number, y: number) => {
@@ -285,11 +321,14 @@ export function BrainView({
         },
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    []
   );
 
   return (
-    <View style={[{ width, height, overflow: 'hidden', backgroundColor: '#FFFFFF' }, style]} {...responder.panHandlers}>
+    <View
+      style={[{ width, height, overflow: 'hidden', backgroundColor: '#FFFFFF' }, style]}
+      {...responder.panHandlers}
+    >
       <RoomBackdrop v={v} cam={cam} brain={brain} />
       {drawables.map((d) => (
         <View
@@ -297,7 +336,11 @@ export function BrainView({
           pointerEvents="none"
           style={[
             styles.poster,
-            { width: BASE_W, height: BASE_W / formatRatio[d.item.format], transform: [warp(d.matrix)] },
+            {
+              width: BASE_W,
+              height: BASE_W / formatRatio[d.item.format],
+              transform: [warp(d.matrix)],
+            },
           ]}
         >
           <Poster item={d.item} selected={d.item.id === selectedId} />

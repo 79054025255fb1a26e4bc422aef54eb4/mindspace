@@ -1,6 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Share,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { BrainView } from '../components/BrainView';
 import { Glass, GlassButton, PrimaryButton, tap } from '../components/Glass';
 import { ImageEditor } from '../components/ImageEditor';
@@ -11,7 +19,8 @@ import { accent, colors, label } from '../theme';
 import { Format, Item, roomDims, roomSizes } from '../types';
 
 const BRAIN_PAGE = 2;
-const formatFor = (w: number, h: number): Format => (w / h > 1.2 ? 'landscape' : w / h < 0.85 ? 'portrait' : 'square');
+const formatFor = (w: number, h: number): Format =>
+  w / h > 1.2 ? 'landscape' : w / h < 0.85 ? 'portrait' : 'square';
 
 /** Right screen: your own brain, a white room you stand in and look around 360°. */
 export function BrainScreen() {
@@ -45,7 +54,10 @@ export function BrainScreen() {
   const empty = brain.items.length === 0;
 
   const addImage = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.85,
+    });
     if (res.canceled || !res.assets?.[0]) return;
     const a = res.assets[0];
     const imgW = a.width || 1000;
@@ -120,7 +132,12 @@ export function BrainScreen() {
         pointerEvents="none"
         style={[
           styles.welcome,
-          { opacity: welcome, transform: [{ translateY: welcome.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] },
+          {
+            opacity: welcome,
+            transform: [
+              { translateY: welcome.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
+            ],
+          },
         ]}
       >
         <Glass radius={18} style={styles.welcomeCard}>
@@ -142,7 +159,10 @@ export function BrainScreen() {
               onChange={(s) => updateItem({ ...selected, size: s })}
             />
             <View style={styles.row}>
-              <GlassButton label="Découper" onPress={() => setEditing({ item: selected, isNew: false })} />
+              <GlassButton
+                label="Découper"
+                onPress={() => setEditing({ item: selected, isNew: false })}
+              />
               <GlassButton
                 label="Retirer"
                 danger
@@ -159,22 +179,37 @@ export function BrainScreen() {
             <Text style={label}>Cerveau · 0 image</Text>
             <Text style={styles.emptyTitle}>Une salle blanche, toute à toi</Text>
             <Text style={styles.emptyText}>
-              Colle ta première image au mur, juste devant toi.{'\n'}Tourne-toi : la pièce fait tout le tour.
+              Colle ta première image au mur, juste devant toi.{'\n'}Tourne-toi : la pièce fait tout
+              le tour.
             </Text>
-            <PrimaryButton big label="+ Ajouter une image" onPress={addImage} style={{ marginTop: 14 }} />
+            <PrimaryButton
+              big
+              label="+ Ajouter une image"
+              onPress={addImage}
+              style={{ marginTop: 14 }}
+            />
           </Glass>
         ) : (
           <View style={{ alignItems: 'center', gap: 10, alignSelf: 'stretch' }}>
             {panel === 'size' && (
               <Glass radius={999} style={styles.sizeRow}>
                 {roomSizes.map((s) => (
-                  <GlassButton key={s.key} label={s.label} active={brain.size === s.key} onPress={() => setSize(s.key)} />
+                  <GlassButton
+                    key={s.key}
+                    label={s.label}
+                    active={brain.size === s.key}
+                    onPress={() => setSize(s.key)}
+                  />
                 ))}
               </Glass>
             )}
             <View style={styles.row}>
               <PrimaryButton big label="+ Image" onPress={addImage} />
-              <GlassButton label="Taille" active={panel === 'size'} onPress={() => setPanel(panel === 'size' ? 'none' : 'size')} />
+              <GlassButton
+                label="Taille"
+                active={panel === 'size'}
+                onPress={() => setPanel(panel === 'size' ? 'none' : 'size')}
+              />
               <GlassButton
                 label="Recentrer"
                 onPress={() => {
@@ -225,10 +260,35 @@ const styles = StyleSheet.create({
   welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
   welcomeText: { fontSize: 17, fontWeight: '700', color: colors.ink, letterSpacing: -0.3 },
   bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
-  card: { alignSelf: 'stretch', maxWidth: 520, width: '100%', marginHorizontal: 'auto', padding: 16, gap: 8 },
+  card: {
+    alignSelf: 'stretch',
+    maxWidth: 520,
+    width: '100%',
+    marginHorizontal: 'auto',
+    padding: 16,
+    gap: 8,
+  },
   hint: { fontSize: 13, color: colors.muted, textAlign: 'center', marginBottom: 2 },
-  row: { flexDirection: 'row', gap: 8, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' },
+  row: {
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
   sizeRow: { flexDirection: 'row', gap: 6, padding: 6 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.ink, letterSpacing: -0.3, marginTop: 6 },
-  emptyText: { fontSize: 14, color: colors.muted, textAlign: 'center', marginTop: 6, lineHeight: 20 },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.ink,
+    letterSpacing: -0.3,
+    marginTop: 6,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 20,
+  },
 });
