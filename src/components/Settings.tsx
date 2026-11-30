@@ -68,7 +68,7 @@ const MODES: {
 function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { mode, setMode, colors } = useTheme();
   const st = useStyles(makeStyles);
-  const version = Constants.expoConfig?.version ?? '1.0.0';
+  const version = Constants.expoConfig?.version ?? '0.0.1';
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={st.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
