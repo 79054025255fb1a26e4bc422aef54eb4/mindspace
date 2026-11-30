@@ -224,6 +224,12 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Arêtes des murs plus marquées
   - [x] Recherche « ne répond pas » → pages de 20 (limite Openverse sans compte) + secours Wikimedia Commons
   - [ ] Gomme : zoom à deux doigts pour les détails
+  - [x] Glitch de page en tournant dans une salle → gestes natifs (react-native-gesture-handler) : la salle bloque le swipe de page au niveau du système
+  - [x] Images superposées dans le désordre → dessinées dans l'ordre où elles ont été collées
+  - [x] Image sélectionnée qui bougeait au moindre glisser → elle ne bouge que si le doigt part dessus, suit exactement le doigt, et la caméra tourne près des bords
+  - [x] Recherche : faux « bug » pendant le chargement (grille qui respire), pages chargées en chaîne puis effacées par une erreur, tiroir qui rouvrait sur le mauvais contenu
+  - [ ] Recherche « comme Google » : clé Pexels à créer (gratuite) → `.env.local` ; à passer dans une fonction serveur avec le backend
+  - [ ] Caméra sur Reanimated (calcul de la vue hors de React) si la fluidité n'est pas encore au niveau
 - [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur

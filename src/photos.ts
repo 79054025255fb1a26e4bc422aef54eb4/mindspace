@@ -105,26 +105,87 @@ const PAGE_SIZE = 20;
 const cache = new Map<string, { results: SearchResult[]; more: boolean }>();
 
 /**
- * Searches Openverse first; when it refuses (anonymous limit reached, error, offline…) falls back
- * to Wikimedia Commons, which needs no key either. Each result keeps its author and license.
+ * Pexels when a key is set (beautiful photos, searches in French: the "Google Images" feel);
+ * otherwise Openverse (photographs only), and Wikimedia Commons when Openverse refuses
+ * (anonymous limit, error, offline…). Each result keeps its author and license.
+ *
+ * ⚠️ Prototype only: EXPO_PUBLIC_ variables are bundled into the app, so the Pexels key is
+ * readable by anyone who unpacks it. With the backend it moves to a server function.
  */
+const PEXELS_KEY = process.env.EXPO_PUBLIC_PEXELS_API_KEY;
+
+/** Shown under the search suggestions (licenses require naming the source). */
+export const SEARCH_SOURCES = PEXELS_KEY
+  ? 'Photos gratuites · Pexels'
+  : 'Images sous licence libre · Openverse · Wikimedia Commons';
+
 export async function searchImages(query: string, page = 1, signal?: AbortSignal) {
   const key = `${query.toLowerCase()}|${page}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  let out: { results: SearchResult[]; more: boolean };
-  try {
-    out = await searchOpenverse(query, page, signal);
-  } catch (e) {
-    if ((e as Error).name === 'AbortError') throw e;
-    out = await searchCommons(query, page, signal);
+  let out: { results: SearchResult[]; more: boolean } | null = null;
+  const attempts = [
+    PEXELS_KEY ? () => searchPexels(query, page, signal) : null,
+    () => searchOpenverse(query, page, signal),
+    () => searchCommons(query, page, signal),
+  ].filter(Boolean) as (() => Promise<{ results: SearchResult[]; more: boolean }>)[];
+  // Next pages come from the source that gave the first one (no mixing of lists).
+  const q = query.toLowerCase();
+  const from = page > 1 ? (servedBy.get(q) ?? 0) : 0;
+  const tries = page > 1 ? attempts.slice(from, from + 1) : attempts;
+  let lastError: unknown;
+  for (let i = 0; i < tries.length; i++) {
+    try {
+      out = await tries[i]();
+      if (page === 1) servedBy.set(q, i);
+      break;
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+      lastError = e;
+    }
   }
+  if (!out) throw lastError;
   cache.set(key, out);
   return out;
 }
 
+/** Which source answered page 1 of a query. */
+const servedBy = new Map<string, number>();
+
+type PexelsPhoto = {
+  id: number;
+  width: number;
+  height: number;
+  photographer: string;
+  src: { original: string; medium: string; large: string };
+};
+
+async function searchPexels(query: string, page: number, signal?: AbortSignal) {
+  const params = `query=${encodeURIComponent(query)}&page=${page}&per_page=30&locale=fr-FR`;
+  const res = await fetch(`https://api.pexels.com/v1/search?${params}`, {
+    signal,
+    headers: { Authorization: PEXELS_KEY! },
+  });
+  if (!res.ok) throw new Error(res.status === 429 ? 'limit' : `http ${res.status}`);
+  const json = (await res.json()) as { photos?: PexelsPhoto[]; next_page?: string };
+  const results = (json.photos ?? []).map<SearchResult>((ph) => {
+    // Pexels resizes on the fly: ask for the width we need on a wall, not the 6000 px original.
+    const w = Math.min(ph.width, WALL_WIDTH);
+    return {
+      id: `px-${ph.id}`,
+      url: `${ph.src.original}?auto=compress&cs=tinysrgb&w=${w}`,
+      thumb: ph.src.medium,
+      width: w,
+      height: Math.round((ph.height * w) / ph.width),
+      credit: `Photo : ${ph.photographer} · Pexels`,
+    };
+  });
+  return { results, more: !!json.next_page };
+}
+
 async function searchOpenverse(query: string, page: number, signal?: AbortSignal) {
-  const params = `q=${encodeURIComponent(query)}&page=${page}&page_size=${PAGE_SIZE}&mature=false`;
+  // Photographs only: drawings, scans and diagrams are what made the results look odd.
+  const params = `q=${encodeURIComponent(query)}&page=${page}&page_size=${PAGE_SIZE}&mature=false&category=photograph`;
   const res = await fetch(`${OPENVERSE}?${params}`, { signal });
   if (!res.ok) throw new Error(res.status === 429 ? 'limit' : `http ${res.status}`);
   const json = (await res.json()) as { results?: OpenverseImage[]; page_count?: number };
@@ -168,7 +229,14 @@ const stripHtml = (s?: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** Commons is huge and full of scans: look in its "Quality images" first, then everywhere. */
 async function searchCommons(query: string, page: number, signal?: AbortSignal) {
+  const best = await searchCommonsIn(`${query} incategory:Quality_images`, page, signal);
+  if (best.results.length >= 6 || page > 1) return best;
+  return searchCommonsIn(query, page, signal);
+}
+
+async function searchCommonsIn(query: string, page: number, signal?: AbortSignal) {
   const params = [
     'action=query',
     'format=json',

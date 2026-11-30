@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Linking,
   Modal,
@@ -28,6 +29,7 @@ import {
   pickSearchResult,
   requestPhotoAccess,
   searchImages,
+  SEARCH_SOURCES,
   SearchResult,
   Tile,
 } from '../photos';
@@ -105,6 +107,9 @@ export function ImageTray({
           ref={pager}
           horizontal
           pagingEnabled
+          // The drawer's content is rebuilt each time it opens: put it back on the tab shown above.
+          contentOffset={{ x: tab * sheetW, y: 0 }}
+          onLayout={() => pager.current?.scrollTo({ x: tab * sheetW, animated: false })}
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={(e) => {
             const i = Math.round(e.nativeEvent.contentOffset.x / sheetW);
@@ -314,22 +319,33 @@ function SearchPage({
     } catch (e) {
       s.loading = false;
       if ((e as Error).name === 'AbortError') return;
+      // A later page failing (free limit reached…) keeps what is already shown: just stop there.
+      if (next) {
+        s.more = false;
+        return;
+      }
       setStatus((e as Error).message === 'limit' ? 'limit' : 'error');
     }
   }, []);
+  /** More results only once the user actually scrolls (a short list would chain-load pages). */
+  const scrolled = useRef(false);
 
-  // Search as you type (after a short pause).
+  // Search as you type, after a short pause and from 2 letters (each request counts against
+  // the free limit). The grid switches to "loading" at once, so it never says "nothing found"
+  // while the search is still on its way.
+  const ready = query.trim().length >= 2;
   useEffect(() => {
-    if (!query.trim()) {
+    if (!ready) {
+      abort.current?.abort();
       setResults([]);
       setStatus('idle');
       return;
     }
-    // Wait for a real pause and at least 2 letters: each request counts against the free limit.
-    if (query.trim().length < 2) return;
-    const t = setTimeout(() => run(query), 700);
+    setStatus('loading');
+    scrolled.current = false;
+    const t = setTimeout(() => run(query), 500);
     return () => clearTimeout(t);
-  }, [query, run]);
+  }, [query, ready, run]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -352,19 +368,17 @@ function SearchPage({
         )}
       </View>
 
-      {!query.trim() ? (
+      {!ready ? (
         <View style={styles.suggestions}>
           {SUGGESTIONS.map((s) => (
             <Pressable key={s} onPress={() => setQuery(s)} style={styles.chip}>
               <Text style={styles.chipText}>{s}</Text>
             </Pressable>
           ))}
-          <Text style={[label, styles.credit]}>
-            Images sous licence libre · Openverse · Wikimedia Commons
-          </Text>
+          <Text style={[label, styles.credit]}>{SEARCH_SOURCES}</Text>
         </View>
       ) : status === 'loading' ? (
-        <ActivityIndicator style={{ marginTop: 40 }} />
+        <SkeletonGrid cols={cols} size={size} />
       ) : status === 'error' || status === 'limit' ? (
         <Text style={styles.empty}>
           {status === 'limit'
@@ -379,8 +393,11 @@ function SearchPage({
           key={cols}
           keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingBottom: 30 }}
-          onEndReached={() => run(state.current.q, true)}
-          onEndReachedThreshold={1.5}
+          onScrollBeginDrag={() => {
+            scrolled.current = true;
+          }}
+          onEndReached={() => scrolled.current && run(state.current.q, true)}
+          onEndReachedThreshold={0.8}
           ListEmptyComponent={<Text style={styles.empty}>Rien trouvé pour « {query} ».</Text>}
           renderItem={({ item }) => (
             <TileView
@@ -393,6 +410,28 @@ function SearchPage({
         />
       )}
     </View>
+  );
+}
+
+/** Pale tiles breathing while results are on their way: clearly "loading", never "broken". */
+function SkeletonGrid({ cols, size }: { cols: number; size: number }) {
+  const pulse = useRef(new Animated.Value(0.45)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 650, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.45, duration: 650, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return (
+    <Animated.View style={[styles.skeleton, { opacity: pulse }]}>
+      {Array.from({ length: cols * 4 }, (_, i) => (
+        <View key={i} style={[styles.skeletonTile, { width: size, height: size }]} />
+      ))}
+    </Animated.View>
   );
 }
 
@@ -494,6 +533,8 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 14, color: colors.ink },
   credit: { width: '100%', marginTop: 18 },
+  skeleton: { flexDirection: 'row', flexWrap: 'wrap' },
+  skeletonTile: { margin: GAP / 2, backgroundColor: colors.feed },
   notice: { alignItems: 'center', paddingHorizontal: 28, paddingTop: 30 },
   noticeTitle: {
     fontSize: 18,
