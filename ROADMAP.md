@@ -94,8 +94,8 @@ src/
 - [ ] `npm audit` + mises à jour de dépendances régulières
 
 **Localisation**
-- [ ] On ne lit **jamais** le GPS : l'utilisateur pose lui-même son point sur la carte
-- [ ] Le serveur arrondit / floute le point (≈ 1 km) avant de l'enregistrer
+- [x] Position lue **une seule fois**, en précision basse, sur le téléphone, **jamais enregistrée** : elle sert seulement à proposer un point dans un rayon de 5 km (≈ Paris) ; l'utilisateur pose lui-même son point (« Mon cerveau » → « Où est ton cerveau ? »), qui reste tant qu'il ne le change pas (même en voyage)
+- [ ] Le serveur arrondit / floute le point (≈ 1 km) avant de l'enregistrer *(déjà arrondi à 0,01° sur le téléphone)*
 - [ ] Option « invisible sur la carte »
 
 **Modération** (obligatoire pour l'App Store dès qu'il y a du contenu public)

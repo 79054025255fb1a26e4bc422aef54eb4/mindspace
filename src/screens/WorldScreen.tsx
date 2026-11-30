@@ -25,7 +25,7 @@ import { Glass, GlassIcon, tap } from '../components/Glass';
 import { people } from '../data/mock';
 import { GlobeCanvas } from '../components/GlobeCanvas';
 import { GlobeView, project, unit } from '../globe';
-import { PagerContext } from '../store';
+import { PagerContext, useBrain } from '../store';
 import { Palette, accent, label, radius } from '../theme';
 import { useStyles, useTheme } from '../ThemeContext';
 import { Person } from '../types';
@@ -63,6 +63,20 @@ export function WorldScreen() {
   const cy = height / 2 + 30;
   const visible = page === 0;
   const [selected, setSelected] = useState<Person | null>(null);
+  const { brain } = useBrain();
+  const me = useMemo<Person | null>(
+    () =>
+      brain.place
+        ? ({
+            id: 'me',
+            name: 'toi',
+            place: brain.place.label,
+            lat: brain.place.lat,
+            lon: brain.place.lon,
+          } as Person)
+        : null,
+    [brain.place]
+  );
 
   /** The point facing you (degrees) and the zoom: the whole state of the globe. */
   const lon0 = useSharedValue(10);
@@ -244,6 +258,8 @@ export function WorldScreen() {
               onPress={() => flyTo(p)}
             />
           ))}
+          {/* You, where you chose to be (never your real position). */}
+          {me && <Bubble person={me} view={view} zoom={zoom} on onPress={() => tap('light')} />}
         </View>
       </GestureDetector>
 

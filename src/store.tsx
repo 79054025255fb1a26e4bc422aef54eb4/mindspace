@@ -5,7 +5,7 @@ import { defaultBrain } from './data/mock';
 import { bakeKey } from './bake';
 import { moveLayer } from './layers';
 import { clamp, clampOnWall, wallHit } from './scene';
-import { Brain, Item, RoomSize, LAYOUT, roomDims, roomDimsV1 } from './types';
+import { Brain, Item, RoomSize, LAYOUT, roomDims, roomDimsV1, MyPlace } from './types';
 
 // v3: brains are 360° rooms; positions are around the room center.
 const KEY = 'mindspace.brain.v3';
@@ -23,6 +23,8 @@ type BrainStore = {
   moveLayer: (id: string, dir: 'up' | 'down') => void;
   /** Attaches a wall copy made in the background (the item may have changed meanwhile). */
   updateWallUri: (id: string, wallUri: string) => void;
+  /** Where my brain says it is (see place.ts). */
+  setPlace: (place: MyPlace) => void;
   /** Attaches a baked picture, only if the item still looks like what was captured. */
   setBaked: (id: string, baked: { uri: string; key: string }) => void;
 };
@@ -129,6 +131,7 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
         })),
       removeItem: (id) => setBrain((b) => ({ ...b, items: b.items.filter((i) => i.id !== id) })),
       moveLayer: (id, dir) => setBrain((b) => ({ ...b, items: moveLayer(b.items, id, dir) })),
+      setPlace: (place) => setBrain((b) => ({ ...b, place })),
       setBaked: (id, baked) =>
         setBrain((b) => ({
           ...b,

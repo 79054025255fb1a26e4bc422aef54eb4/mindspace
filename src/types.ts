@@ -53,7 +53,16 @@ export type Brain = {
   items: Item[];
   /** Version of the room sizes the positions were made for (2 = the smaller rooms). */
   layout?: number;
+  /** Where this brain says it is: a point its owner chose, never their real position. */
+  place?: MyPlace;
 };
+
+/**
+ * A place chosen by its owner within ~5 km of where they were when choosing (rounded to ~1 km).
+ * It stays as long as they want (back from holidays in Korea, it still says Korea) until they
+ * choose again, e.g. for a new post.
+ */
+export type MyPlace = { lat: number; lon: number; label: string; setAt: number };
 
 /** Who can comment on a brain (set by its owner). */
 export type CommentSetting = 'public' | 'followers' | 'off';

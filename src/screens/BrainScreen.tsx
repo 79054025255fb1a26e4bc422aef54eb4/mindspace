@@ -1,7 +1,9 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Platform,
+  Pressable,
   Share,
   StyleSheet,
   Text,
@@ -21,6 +23,7 @@ import { useStyles } from '../ThemeContext';
 import { FULL_CROP, Item, roomDims, roomSizes } from '../types';
 import { Baker } from '../components/Baker';
 import { ImageTray } from '../components/ImageTray';
+import { PlacePicker } from '../components/PlacePicker';
 import { makeWallCopy } from '../images';
 import { layerInfo } from '../layers';
 import { Picked } from '../photos';
@@ -31,8 +34,17 @@ export function BrainScreen() {
   const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const { page } = useContext(PagerContext);
-  const { brain, setSize, addItem, updateItem, removeItem, moveLayer, updateWallUri, setBaked } =
-    useBrain();
+  const {
+    brain,
+    setSize,
+    addItem,
+    updateItem,
+    removeItem,
+    moveLayer,
+    updateWallUri,
+    setBaked,
+    setPlace,
+  } = useBrain();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [panel, setPanel] = useState<'none' | 'size'>('none');
@@ -75,6 +87,7 @@ export function BrainScreen() {
 
   // Adding an image opens the drawer (your photos, or image search); the pick goes to the editor.
   const [tray, setTray] = useState(false);
+  const [picking, setPicking] = useState(false);
   const addImage = () => setTray(true);
   const onPicked = (a: Picked) => {
     setTray(false);
@@ -136,13 +149,26 @@ export function BrainScreen() {
       />
 
       <View style={styles.header} pointerEvents="box-none">
-        <Glass radius={20} style={styles.titleCard}>
-          <Text style={styles.title}>Mon cerveau</Text>
-          <View style={styles.metaRow}>
-            <View style={styles.dot} />
-            <Text style={label}>moi · Paris</Text>
-          </View>
-        </Glass>
+        {/* Touch it to choose where your brain is (a point around you, never your position). */}
+        <Pressable
+          onPress={() => {
+            tap('light');
+            setPicking(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Changer le lieu de mon cerveau"
+        >
+          <Glass radius={20} style={styles.titleCard}>
+            <Text style={styles.title}>Mon cerveau</Text>
+            <View style={styles.metaRow}>
+              <View style={styles.dot} />
+              <Text style={label} numberOfLines={1}>
+                {brain.place ? `moi · ${brain.place.label}` : 'Choisis ton lieu'}
+              </Text>
+              <Ionicons name="chevron-forward" size={12} color="#7A7F88" />
+            </View>
+          </Glass>
+        </Pressable>
         <GlassButton label={copied ? 'Lien copié ✓' : 'Partager'} onPress={share} />
       </View>
 
@@ -278,6 +304,15 @@ export function BrainScreen() {
 
       {/* Retouched posters become plain pictures in the background (lighter to draw). */}
       <Baker items={brain.items} onBaked={setBaked} />
+      <PlacePicker
+        visible={picking}
+        current={brain.place}
+        onClose={() => setPicking(false)}
+        onSave={(p) => {
+          setPlace(p);
+          setPicking(false);
+        }}
+      />
       <ImageTray visible={tray} onClose={() => setTray(false)} onPick={onPicked} />
 
       <ImageEditor
