@@ -17,6 +17,7 @@ import { Glass, tap } from './src/components/Glass';
 import { BrainScreen } from './src/screens/BrainScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
 import { WorldScreen } from './src/screens/WorldScreen';
+import { RendererProvider } from './src/renderer';
 import { BrainProvider, PagerContext } from './src/store';
 import { colors } from './src/theme';
 
@@ -56,6 +57,7 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
+    <RendererProvider>
     <BrainProvider>
       <PagerContext.Provider value={pagerCtx}>
         <View style={styles.root}>
@@ -119,6 +121,7 @@ export default function App() {
         </View>
       </PagerContext.Provider>
     </BrainProvider>
+    </RendererProvider>
     </GestureHandlerRootView>
   );
 }

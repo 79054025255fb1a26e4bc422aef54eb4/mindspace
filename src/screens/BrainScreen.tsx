@@ -1,12 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { BrainView } from '../components/BrainView';
 import { Glass, GlassButton, PrimaryButton, tap } from '../components/Glass';
 import { ImageEditor } from '../components/ImageEditor';
+import { PerfBadge } from '../components/PerfBadge';
 import { Slider } from '../components/Slider';
 import { recenterCamera, resetCamera, useCamera } from '../camera';
 import { clamp, clampOnWall, EYE, wallHit } from '../scene';
+import { useRenderer } from '../renderer';
 import { PagerContext, uid, useBrain } from '../store';
 import { accent, colors, label } from '../theme';
 import { Format, Item, roomDims, roomSizes } from '../types';
@@ -24,6 +26,7 @@ export function BrainScreen() {
   const [panel, setPanel] = useState<'none' | 'size'>('none');
   const [copied, setCopied] = useState(false);
   const cam = useCamera();
+  const { debug, setDebug } = useRenderer();
   const active = page === BRAIN_PAGE;
 
   // Every time you enter your brain you "spawn" in it again, with a short boot message.
@@ -107,15 +110,30 @@ export function BrainScreen() {
       />
 
       <View style={styles.header} pointerEvents="box-none">
-        <Glass radius={20} style={styles.titleCard}>
-          <Text style={styles.title}>Mon cerveau</Text>
-          <View style={styles.metaRow}>
-            <View style={styles.dot} />
-            <Text style={label}>moi · Paris</Text>
-          </View>
-        </Glass>
+        {/* Long press: hidden debug panel (frame rate, renderer switch). */}
+        <Pressable
+          onLongPress={() => {
+            tap('medium');
+            setDebug(!debug);
+          }}
+          delayLongPress={600}
+        >
+          <Glass radius={20} style={styles.titleCard}>
+            <Text style={styles.title}>Mon cerveau</Text>
+            <View style={styles.metaRow}>
+              <View style={styles.dot} />
+              <Text style={label}>moi · Paris</Text>
+            </View>
+          </Glass>
+        </Pressable>
         <GlassButton label={copied ? 'Lien copié ✓' : 'Partager'} onPress={share} />
       </View>
+
+      {debug && (
+        <View style={styles.debug} pointerEvents="box-none">
+          <PerfBadge />
+        </View>
+      )}
 
       <Animated.View
         pointerEvents="none"
@@ -218,6 +236,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: accent },
   welcome: { position: 'absolute', top: '40%', alignSelf: 'center' },
+  debug: { position: 'absolute', top: 178, left: 16 },
   welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
   welcomeText: { fontSize: 17, fontWeight: '700', color: colors.ink, letterSpacing: -0.3 },
   bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },

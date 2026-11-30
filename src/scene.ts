@@ -19,6 +19,8 @@ export const EYE = 1.6;
 export const NEAR = 0.15;
 export const PITCH_MIN = -0.5;
 export const PITCH_MAX = 0.6;
+/** Images are laid out at this width (local units), then warped onto the wall by a perspective matrix. */
+export const POSTER_W = 360;
 
 // Worklets capture what they use when they are defined: helpers come first.
 
@@ -137,27 +139,33 @@ function clipNear(poly: V3[]): V3[] {
 /** Drawn when a shape is fully behind you: an empty path. */
 export const EMPTY_PATH = 'M0 0';
 
-/** World polygon → SVG path (`d`), clipped against the camera plane. */
-export function polygonPath(v: View, cam: Camera, pts: V3[]) {
+/** World polygon → screen polygon, clipped against the camera plane (fewer than 3 points = behind you). */
+export function polygonScreen(v: View, cam: Camera, pts: V3[]) {
   'worklet';
   const cs: V3[] = [];
   for (let i = 0; i < pts.length; i++) cs.push(toCam(cam, pts[i]));
   const c = clipNear(cs);
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < c.length; i++) out.push(toScreen(v, c[i]));
+  return out;
+}
+
+/** World polygon → SVG path (`d`), clipped against the camera plane. */
+export function polygonPath(v: View, cam: Camera, pts: V3[]) {
+  'worklet';
+  const c = polygonScreen(v, cam, pts);
   if (c.length < 3) return EMPTY_PATH;
   let d = '';
-  for (let i = 0; i < c.length; i++) {
-    const s = toScreen(v, c[i]);
-    d += `${i ? 'L' : 'M'}${s.x.toFixed(1)} ${s.y.toFixed(1)}`;
-  }
+  for (let i = 0; i < c.length; i++) d += `${i ? 'L' : 'M'}${c[i].x.toFixed(1)} ${c[i].y.toFixed(1)}`;
   return d + 'Z';
 }
 
-/** World segment → SVG path piece ("M…L…"), clipped. Empty string when behind you. */
-export function segmentPath(v: View, cam: Camera, a: V3, b: V3) {
+/** World segment → screen segment [x1, y1, x2, y2], clipped. Null when behind you. */
+export function segmentScreen(v: View, cam: Camera, a: V3, b: V3): [number, number, number, number] | null {
   'worklet';
   let qa = toCam(cam, a);
   let qb = toCam(cam, b);
-  if (qa[2] < NEAR && qb[2] < NEAR) return '';
+  if (qa[2] < NEAR && qb[2] < NEAR) return null;
   const cut = (p: V3, o: V3): V3 => {
     'worklet';
     const t = (NEAR - p[2]) / (o[2] - p[2]);
@@ -167,7 +175,14 @@ export function segmentPath(v: View, cam: Camera, a: V3, b: V3) {
   if (qb[2] < NEAR) qb = cut(qb, qa);
   const sa = toScreen(v, qa);
   const sb = toScreen(v, qb);
-  return `M${sa.x.toFixed(1)} ${sa.y.toFixed(1)}L${sb.x.toFixed(1)} ${sb.y.toFixed(1)}`;
+  return [sa.x, sa.y, sb.x, sb.y];
+}
+
+/** World segment → SVG path piece ("M…L…"), clipped. Empty string when behind you. */
+export function segmentPath(v: View, cam: Camera, a: V3, b: V3) {
+  'worklet';
+  const s = segmentScreen(v, cam, a, b);
+  return s ? `M${s[0].toFixed(1)} ${s[1].toFixed(1)}L${s[2].toFixed(1)} ${s[3].toFixed(1)}` : '';
 }
 
 /** The six faces of the room, with corners in world space. */
@@ -292,6 +307,34 @@ export function quadMatrix(q: { x: number; y: number }[], bw: number, bh: number
   const e = p3.y - p0.y + h * p3.y;
   // Scale from a unit square to the bw×bh view.
   return [a / bw, d / bw, 0, g / bw, b / bh, e / bh, 0, h / bh, 0, 0, 1, 0, p0.x, p0.y, 0, 1];
+}
+
+/**
+ * Where an image is on screen right now: its 4 projected corners (TL, TR, BR, BL),
+ * or null when it is behind you, too close, or fully off to the side.
+ * `grow` scales it around its center (pop-in animation).
+ */
+export function posterQuad(v: View, cam: Camera, brain: Brain, item: Item, grow = 1) {
+  'worklet';
+  const corners = itemCorners(brain, item, grow);
+  const q: { x: number; y: number }[] = [];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    const p = project(v, cam, corners[i][0], corners[i][1], corners[i][2]);
+    if (!p) return null;
+    q.push({ x: p.x, y: p.y });
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+  }
+  if (maxX < -20 || minX > v.w + 20) return null;
+  return q;
+}
+
+/** The same homography as a 3x3 matrix, row-major (Skia's `matrix` prop). */
+export function toMatrix3(m: number[]) {
+  'worklet';
+  return [m[0], m[4], m[12], m[1], m[5], m[13], m[3], m[7], 1];
 }
 
 /** Is a screen point inside a convex quad? */

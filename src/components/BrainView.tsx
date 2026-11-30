@@ -28,6 +28,8 @@ import {
   clamp,
   clampOnWall,
   inQuad,
+  POSTER_W,
+  posterQuad,
   itemAz,
   itemCorners,
   PITCH_MAX,
@@ -40,12 +42,14 @@ import {
   walkLimit,
   wallHit,
 } from '../scene';
+import { useRenderer } from '../renderer';
 import { PagerContext } from '../store';
 import { TiltDriver, useTilt } from '../tilt';
 import { Brain, formatRatio, Item } from '../types';
 import { tap } from './Glass';
 import { CutPreview } from './ImageEditor';
 import { RoomBackdrop } from './RoomBackdrop';
+import { SkiaSceneHost } from './skia/SkiaSceneHost';
 
 /**
  * - feed: drag sideways to look around 360°, tap = onPress, vertical drag scrolls the feed.
@@ -58,8 +62,6 @@ import { RoomBackdrop } from './RoomBackdrop';
  */
 export type BrainViewMode = 'feed' | 'view' | 'edit';
 
-/** Images are laid out at this width, then warped onto the wall by a perspective matrix. */
-const BASE_W = 360;
 const IS_WEB = Platform.OS === 'web';
 
 /** Spin keeps going after a fling and slows down like an iOS list. Per millisecond. */
@@ -97,7 +99,7 @@ type Props = {
 
 /** The image itself never changes while the camera moves, only its matrix does: memoized. */
 const PosterContent = memo(function PosterContent({ item, selected }: { item: Item; selected: boolean }) {
-  return <CutPreview item={item} width={BASE_W} outline={selected} gloss />;
+  return <CutPreview item={item} width={POSTER_W} outline={selected} gloss />;
 });
 
 /** One image on a wall: its 4 corners are projected and the view is warped there, on the UI thread. */
@@ -118,7 +120,7 @@ const Poster = memo(function Poster({
   selected: boolean;
   born: boolean;
 }) {
-  const h = BASE_W / formatRatio[item.format];
+  const h = POSTER_W / formatRatio[item.format];
   // Pop-in with a little bounce for images added while the view is open.
   const grow = useSharedValue(born ? 0.01 : 1);
   useEffect(() => {
@@ -129,27 +131,16 @@ const Poster = memo(function Poster({
   const style = useAnimatedStyle(() => {
     const d = dragged.value;
     const it = d && d.id === item.id ? d : item;
-    const corners = itemCorners(room, it, grow.value);
-    const c = cam.value;
-    const q: { x: number; y: number }[] = [];
-    let minX = Infinity;
-    let maxX = -Infinity;
-    for (let i = 0; i < 4; i++) {
-      const p = project(v, c, corners[i][0], corners[i][1], corners[i][2]);
-      if (!p) return { opacity: 0 }; // behind you (or too close)
-      q.push({ x: p.x, y: p.y });
-      minX = Math.min(minX, p.x);
-      maxX = Math.max(maxX, p.x);
-    }
-    if (maxX < -20 || minX > v.w + 20) return { opacity: 0 };
-    const m = quadMatrix(q, BASE_W, h);
+    const q = posterQuad(v, cam.value, room, it, grow.value);
+    if (!q) return { opacity: 0 }; // behind you, too close, or off to the side
+    const m = quadMatrix(q, POSTER_W, h);
     if (!m) return { opacity: 0 };
     // RN takes a 4x4 matrix as `matrix`; react-native-web only understands it as `matrix3d`.
     return { opacity: 1, transform: [(IS_WEB ? { matrix3d: m } : { matrix: m }) as unknown as { matrix: number[] }] };
   }, [item, room, v, h]);
 
   return (
-    <Animated.View pointerEvents="none" style={[styles.poster, { width: BASE_W, height: h }, style]}>
+    <Animated.View pointerEvents="none" style={[styles.poster, { width: POSTER_W, height: h }, style]}>
       <PosterContent item={item} selected={selected} />
     </Animated.View>
   );
@@ -350,34 +341,41 @@ export function BrainView({
   const panOrTap = useCompetingGestures(pan, tapGesture);
   const gesture = useSimultaneousGestures(panOrTap, pinch);
 
-  // ---------- Posters ----------
+  // ---------- Drawing ----------
+  const { renderer } = useRenderer();
   // Only the room size matters to place an image: keep the posters' input small and stable.
   const room = useMemo<Brain>(() => ({ size: brain.size, items: [] }), [brain.size]);
   // Images added while this view is open pop in with a bounce.
-  const seen = useRef<Set<string> | null>(null);
-  if (!seen.current) seen.current = new Set(brain.items.map((i) => i.id));
+  const initialIds = useRef<Set<string> | null>(null);
+  if (!initialIds.current) initialIds.current = new Set(brain.items.map((i) => i.id));
+  const born = useMemo(
+    () => new Set(brain.items.filter((i) => !initialIds.current!.has(i.id)).map((i) => i.id)),
+    [brain.items],
+  );
 
   return (
     <GestureDetector gesture={gesture} touchAction={isFeed ? 'pan-y' : 'none'}>
       <View style={[{ width, height, overflow: 'hidden', backgroundColor: '#FFFFFF' }, style]}>
         {live && !reduceMotion && <TiltDriver tilt={tilt} />}
-        <RoomBackdrop v={v} cam={drawn} brain={brain} />
-        {brain.items.map((it) => {
-          const born = !seen.current!.has(it.id);
-          if (born) seen.current!.add(it.id);
-          return (
-            <Poster
-              key={it.id}
-              item={it}
-              room={room}
-              v={v}
-              cam={drawn}
-              dragged={dragged}
-              selected={it.id === selectedId}
-              born={born}
-            />
-          );
-        })}
+        {renderer === 'skia' ? (
+          <SkiaSceneHost v={v} cam={drawn} brain={brain} dragged={dragged} selectedId={selectedId} born={born} />
+        ) : (
+          <>
+            <RoomBackdrop v={v} cam={drawn} brain={brain} />
+            {brain.items.map((it) => (
+              <Poster
+                key={it.id}
+                item={it}
+                room={room}
+                v={v}
+                cam={drawn}
+                dragged={dragged}
+                selected={it.id === selectedId}
+                born={born.has(it.id)}
+              />
+            ))}
+          </>
+        )}
       </View>
     </GestureDetector>
   );
