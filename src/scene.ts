@@ -9,6 +9,10 @@
  * (homography), so they behave exactly like posters on a wall.
  *
  * Units are meters. y is up; at yaw 0 you look towards -z. The room is centered on you.
+ *
+ * Functions marked 'worklet' also run on the UI thread (Reanimated), every frame.
+ * Keep them allocation-light, and define a helper before the functions that use it
+ * (a worklet captures what it uses when it is defined).
  */
 import { Brain, Item, itemRatio, roomDims, Wall } from './types';
 
@@ -16,25 +20,44 @@ export const EYE = 1.6;
 export const NEAR = 0.15;
 export const PITCH_MIN = -0.5;
 export const PITCH_MAX = 0.6;
+/** Images are laid out at this width (local units), then warped onto the wall by a perspective matrix. */
+export const POSTER_W = 360;
 
-/** What gestures drive. */
-export type CameraTarget = {
+export function clamp(v: number, min: number, max: number) {
+  'worklet';
+  return Math.min(max, Math.max(min, v));
+}
+
+/**
+ * iOS-style rubber band: inside [min, max] the value is untouched; beyond it, it
+ * resists more and more and never goes further than `reach` past the limit.
+ */
+export function rubberBand(x: number, min: number, max: number, reach: number) {
+  'worklet';
+  const band = (o: number) => (1 - 1 / ((o * 0.55) / reach + 1)) * reach;
+  if (x > max) return max + band(x - max);
+  if (x < min) return min - band(min - x);
+  return x;
+}
+
+/** What gestures drive (shared values on the UI thread, see camera.ts). */
+export type CameraPose = {
   yaw: number;
   pitch: number;
   /** Meters walked forward along the view direction. */
   dolly: number;
-  /** Spin velocity after a fling, decays every frame. */
-  spin: number;
 };
 
 /** The camera actually used to draw a frame. */
 export type Camera = { yaw: number; pitch: number; x: number; y: number; z: number };
 
-export const newTarget = (): CameraTarget => ({ yaw: 0, pitch: 0.04, dolly: 0, spin: 0 });
+/** Where you look when you arrive. */
+export const HOME_POSE: CameraPose = { yaw: 0, pitch: 0.04, dolly: 0 };
 
 export type View = { w: number; h: number; cx: number; cy: number; f: number };
 
 export function viewParams(w: number, h: number): View {
+  'worklet';
   // Focal length from the geometric mean of the sides: ~66° on a square post,
   // ~48° wide on a full portrait screen. Feels natural in both.
   const f = Math.sqrt(w * h) / 2 / Math.tan((33 * Math.PI) / 180);
@@ -42,12 +65,14 @@ export function viewParams(w: number, h: number): View {
 }
 
 /** How far you can walk from the center before touching a wall. */
-export const walkLimit = (brain: Brain) => {
+export function walkLimit(brain: Brain) {
+  'worklet';
   const { w, d } = roomDims[brain.size];
   return Math.min(w, d) / 2 - 0.8;
-};
+}
 
-export function cameraFor(t: CameraTarget, tilt: { x: number; y: number }, brain: Brain): Camera {
+export function cameraFor(t: CameraPose, tilt: { x: number; y: number }, brain: Brain): Camera {
+  'worklet';
   const s = Math.sin(t.yaw);
   const c = Math.cos(t.yaw);
   const { w, d } = roomDims[brain.size];
@@ -65,6 +90,7 @@ type V3 = [number, number, number];
 
 /** World → camera space (X right, Y up, Z forward). */
 function toCam(cam: Camera, p: V3): V3 {
+  'worklet';
   const dx = p[0] - cam.x;
   const dy = p[1] - cam.y;
   const dz = p[2] - cam.z;
@@ -77,13 +103,14 @@ function toCam(cam: Camera, p: V3): V3 {
   return [X, dy * cp - Zf * sp, Zf * cp + dy * sp];
 }
 
-const toScreen = (v: View, q: V3) => ({
-  x: v.cx + (q[0] * v.f) / q[2],
-  y: v.cy - (q[1] * v.f) / q[2],
-});
+function toScreen(v: View, q: V3) {
+  'worklet';
+  return { x: v.cx + (q[0] * v.f) / q[2], y: v.cy - (q[1] * v.f) / q[2] };
+}
 
 /** World point → screen. `k` = pixels per meter at that depth. Null when behind you. */
 export function project(v: View, cam: Camera, px: number, py: number, pz: number) {
+  'worklet';
   const q = toCam(cam, [px, py, pz]);
   if (q[2] < NEAR) return null;
   const k = v.f / q[2];
@@ -92,6 +119,7 @@ export function project(v: View, cam: Camera, px: number, py: number, pz: number
 
 /** Clip a polygon (camera space) to Z >= NEAR. */
 function clipNear(poly: V3[]): V3[] {
+  'worklet';
   const out: V3[] = [];
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i];
@@ -107,24 +135,44 @@ function clipNear(poly: V3[]): V3[] {
   return out;
 }
 
-/** World polygon → SVG points string, or null if fully behind. */
-export function polygon(v: View, cam: Camera, pts: V3[]) {
-  const c = clipNear(pts.map((p) => toCam(cam, p)));
-  if (c.length < 3) return null;
-  return c
-    .map((q) => {
-      const s = toScreen(v, q);
-      return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
-    })
-    .join(' ');
+/** World polygon → screen polygon, clipped against the camera plane (fewer than 3 points = behind you). */
+export function polygonScreen(v: View, cam: Camera, pts: V3[]) {
+  'worklet';
+  const cs: V3[] = [];
+  for (let i = 0; i < pts.length; i++) cs.push(toCam(cam, pts[i]));
+  const c = clipNear(cs);
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < c.length; i++) out.push(toScreen(v, c[i]));
+  return out;
 }
 
-/** World segment → screen segment, clipped. */
-export function segment(v: View, cam: Camera, a: V3, b: V3) {
+/** Drawn when a shape is fully behind you: an empty path. */
+export const EMPTY_PATH = 'M0 0';
+
+/** World polygon → SVG path (`d`), clipped against the camera plane. */
+export function polygonPath(v: View, cam: Camera, pts: V3[]) {
+  'worklet';
+  const c = polygonScreen(v, cam, pts);
+  if (c.length < 3) return EMPTY_PATH;
+  let d = '';
+  for (let i = 0; i < c.length; i++)
+    d += `${i ? 'L' : 'M'}${c[i].x.toFixed(1)} ${c[i].y.toFixed(1)}`;
+  return d + 'Z';
+}
+
+/** World segment → screen segment [x1, y1, x2, y2], clipped. Null when behind you. */
+export function segmentScreen(
+  v: View,
+  cam: Camera,
+  a: V3,
+  b: V3
+): [number, number, number, number] | null {
+  'worklet';
   let qa = toCam(cam, a);
   let qb = toCam(cam, b);
   if (qa[2] < NEAR && qb[2] < NEAR) return null;
   const cut = (p: V3, o: V3): V3 => {
+    'worklet';
     const t = (NEAR - p[2]) / (o[2] - p[2]);
     return [p[0] + (o[0] - p[0]) * t, p[1] + (o[1] - p[1]) * t, NEAR];
   };
@@ -132,11 +180,19 @@ export function segment(v: View, cam: Camera, a: V3, b: V3) {
   if (qb[2] < NEAR) qb = cut(qb, qa);
   const sa = toScreen(v, qa);
   const sb = toScreen(v, qb);
-  return { x1: sa.x, y1: sa.y, x2: sb.x, y2: sb.y };
+  return [sa.x, sa.y, sb.x, sb.y];
+}
+
+/** World segment → SVG path piece ("M…L…"), clipped. Empty string when behind you. */
+export function segmentPath(v: View, cam: Camera, a: V3, b: V3) {
+  'worklet';
+  const s = segmentScreen(v, cam, a, b);
+  return s ? `M${s[0].toFixed(1)} ${s[1].toFixed(1)}L${s[2].toFixed(1)} ${s[3].toFixed(1)}` : '';
 }
 
 /** The six faces of the room, with corners in world space. */
 export function roomFaces(brain: Brain) {
+  'worklet';
   const { w, h, d } = roomDims[brain.size];
   const L = -w / 2;
   const R = w / 2;
@@ -182,12 +238,11 @@ export function roomFaces(brain: Brain) {
   };
 }
 
-export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-
 // ---------- Images on walls ----------
 
 /** Middle of a wall at floor level, its "right" direction (when facing it) and half its length. */
 export function wallBasis(brain: Brain, wall: Wall) {
+  'worklet';
   const { w, d } = roomDims[brain.size];
   switch (wall) {
     case 'north':
@@ -223,6 +278,7 @@ export function wallBasis(brain: Brain, wall: Wall) {
 
 /** Which wall you see when looking from the center towards azimuth `az`, and where on it. */
 export function wallHit(brain: Brain, az: number): { wall: Wall; u: number } {
+  'worklet';
   const { w, d } = roomDims[brain.size];
   const dx = Math.sin(az);
   const dz = -Math.cos(az);
@@ -248,6 +304,7 @@ export function screenToWall(
   sx: number,
   sy: number
 ): { wall: Wall; u: number; v: number } | null {
+  'worklet';
   // Ray in camera space, then back to world space (toCam inverted).
   const X = (sx - view.cx) / view.f;
   const Y = -(sy - view.cy) / view.f;
@@ -260,19 +317,13 @@ export function screenToWall(
   const dx = X * c + zf * s;
   const dz = X * s - zf * c;
   const { w, d } = roomDims[brain.size];
-  let best = Infinity;
-  let wall: Wall | null = null;
-  const hit = (t: number, wl: Wall) => {
-    if (t > 0 && t < best) {
-      best = t;
-      wall = wl;
-    }
-  };
-  if (dx > 1e-6) hit((w / 2 - cam.x) / dx, 'east');
-  if (dx < -1e-6) hit((-w / 2 - cam.x) / dx, 'west');
-  if (dz < -1e-6) hit((-d / 2 - cam.z) / dz, 'north');
-  if (dz > 1e-6) hit((d / 2 - cam.z) / dz, 'south');
-  if (!wall) return null;
+  // Distance along the ray to the wall it meets on each axis (no inner function that mutates
+  // outer variables: inside a worklet it would only update its own copy of them).
+  const tx = dx > 1e-6 ? (w / 2 - cam.x) / dx : dx < -1e-6 ? (-w / 2 - cam.x) / dx : Infinity;
+  const tz = dz < -1e-6 ? (-d / 2 - cam.z) / dz : dz > 1e-6 ? (d / 2 - cam.z) / dz : Infinity;
+  const best = Math.min(tx > 0 ? tx : Infinity, tz > 0 ? tz : Infinity);
+  if (!Number.isFinite(best)) return null;
+  const wall: Wall = best === tx ? (dx > 0 ? 'east' : 'west') : dz < 0 ? 'north' : 'south';
   const px = cam.x + dx * best;
   const pz = cam.z + dz * best;
   const b = wallBasis(brain, wall);
@@ -285,6 +336,7 @@ export function screenToWall(
 
 /** Keep an image fully on its wall and between floor and ceiling. */
 export function clampOnWall(brain: Brain, item: Item): Item {
+  'worklet';
   const { h } = roomDims[brain.size];
   const half = wallBasis(brain, item.wall).half;
   const ratio = itemRatio(item);
@@ -301,6 +353,7 @@ export function clampOnWall(brain: Brain, item: Item): Item {
 
 /** World position of the image center (a hair off the wall so it sits on top of it). */
 export function itemCenter(brain: Brain, item: Item): V3 {
+  'worklet';
   const b = wallBasis(brain, item.wall);
   return [
     b.origin[0] + b.right[0] * item.u + b.normal[0] * 0.01,
@@ -311,21 +364,22 @@ export function itemCenter(brain: Brain, item: Item): V3 {
 
 /** Azimuth of an image seen from the room center (used to slide it along the walls). */
 export function itemAz(brain: Brain, item: Item) {
+  'worklet';
   const c = itemCenter(brain, item);
   return Math.atan2(c[0], -c[2]);
 }
 
 /** The image's 4 corners in world space: top-left, top-right, bottom-right, bottom-left. */
 export function itemCorners(brain: Brain, item: Item, grow = 1): V3[] {
+  'worklet';
   const b = wallBasis(brain, item.wall);
   const c = itemCenter(brain, item);
   const hh = (item.size * grow) / 2;
   const hw = hh * itemRatio(item);
-  const at = (sx: number, sy: number): V3 => [
-    c[0] + b.right[0] * hw * sx,
-    c[1] + hh * sy,
-    c[2] + b.right[2] * hw * sx,
-  ];
+  const at = (sx: number, sy: number): V3 => {
+    'worklet';
+    return [c[0] + b.right[0] * hw * sx, c[1] + hh * sy, c[2] + b.right[2] * hw * sx];
+  };
   return [at(-1, 1), at(1, 1), at(1, -1), at(-1, -1)];
 }
 
@@ -335,6 +389,7 @@ export function itemCorners(brain: Brain, item: Item, grow = 1): V3[] {
  * Classic square-to-quad homography (Heckbert), lifted into 3D.
  */
 export function quadMatrix(q: { x: number; y: number }[], bw: number, bh: number): number[] | null {
+  'worklet';
   const [p0, p1, p2, p3] = q;
   const dx1 = p1.x - p2.x;
   const dx2 = p3.x - p2.x;
@@ -354,8 +409,37 @@ export function quadMatrix(q: { x: number; y: number }[], bw: number, bh: number
   return [a / bw, d / bw, 0, g / bw, b / bh, e / bh, 0, h / bh, 0, 0, 1, 0, p0.x, p0.y, 0, 1];
 }
 
+/**
+ * Where an image is on screen right now: its 4 projected corners (TL, TR, BR, BL),
+ * or null when it is behind you, too close, or fully off to the side.
+ * `grow` scales it around its center (pop-in animation).
+ */
+export function posterQuad(v: View, cam: Camera, brain: Brain, item: Item, grow = 1) {
+  'worklet';
+  const corners = itemCorners(brain, item, grow);
+  const q: { x: number; y: number }[] = [];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    const p = project(v, cam, corners[i][0], corners[i][1], corners[i][2]);
+    if (!p) return null;
+    q.push({ x: p.x, y: p.y });
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+  }
+  if (maxX < -20 || minX > v.w + 20) return null;
+  return q;
+}
+
+/** The same homography as a 3x3 matrix, row-major (Skia's `matrix` prop). */
+export function toMatrix3(m: number[]) {
+  'worklet';
+  return [m[0], m[4], m[12], m[1], m[5], m[13], m[3], m[7], 1];
+}
+
 /** Is a screen point inside a convex quad? */
 export function inQuad(q: { x: number; y: number }[], x: number, y: number) {
+  'worklet';
   let sign = 0;
   for (let i = 0; i < 4; i++) {
     const a = q[i];
