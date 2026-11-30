@@ -38,11 +38,13 @@ export function PlacePicker({
 }) {
   const { colors } = useTheme();
   const st = useStyles(makeStyles);
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [status, setStatus] = useState<Status>('locating');
   const [center, setCenter] = useState<LatLon | null>(null);
   const [chosen, setChosen] = useState<LatLon | null>(null);
   const [name, setName] = useState<string | null>(null);
+  /** Bumped by « Réessayer ». */
+  const [attempt, setAttempt] = useState(0);
 
   // Where am I (roughly)? Once per opening.
   useEffect(() => {
@@ -57,10 +59,21 @@ export function PlacePicker({
           if (alive) setStatus('denied');
           return;
         }
-        const pos = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Low,
-        });
+        // The phone's last known position answers at once; a fresh fix can take long indoors
+        // (or never come): we give it 10 s at most.
+        const pos =
+          (await Location.getLastKnownPositionAsync({ maxAge: 60 * 60 * 1000 }).catch(
+            () => null
+          )) ??
+          (await Promise.race([
+            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }),
+            new Promise<null>((r) => setTimeout(() => r(null), 10_000)),
+          ]));
         if (!alive) return;
+        if (!pos) {
+          setStatus('error');
+          return;
+        }
         const here = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         setCenter(here);
         // Keep the current point if it is around here, else start in the middle.
@@ -74,7 +87,7 @@ export function PlacePicker({
     return () => {
       alive = false;
     };
-  }, [visible, current]);
+  }, [visible, current, attempt]);
 
   // The name of the chosen point (after a short pause while the pin moves).
   useEffect(() => {
@@ -125,6 +138,7 @@ export function PlacePicker({
                 setChosen(p);
               }}
               height={Math.min(380, height * 0.42)}
+              width={width - 32}
             />
             <View style={st.row}>
               <Ionicons name="location" size={18} color={colors.ink} />
@@ -146,7 +160,10 @@ export function PlacePicker({
             />
           </>
         ) : status === 'locating' ? (
-          <ActivityIndicator style={{ marginVertical: 60 }} />
+          <View style={st.notice}>
+            <ActivityIndicator size="large" />
+            <Text style={st.noticeText}>Je cherche où tu es, à peu près…</Text>
+          </View>
         ) : (
           <View style={st.notice}>
             <Ionicons name="location-outline" size={30} color={colors.ink} />
@@ -155,9 +172,13 @@ export function PlacePicker({
                 ? 'Mindspace a besoin de savoir à peu près où tu es pour te proposer des points autour de toi. Ta position n’est jamais enregistrée.'
                 : 'Impossible de savoir où tu es pour l’instant. Réessaie dans un moment.'}
             </Text>
-            {status === 'denied' && (
+            {status === 'denied' ? (
               <Pressable onPress={() => Linking.openSettings().catch(() => {})} hitSlop={8}>
                 <Text style={st.link}>Ouvrir les réglages</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={() => setAttempt((n) => n + 1)} hitSlop={8}>
+                <Text style={st.link}>Réessayer</Text>
               </Pressable>
             )}
           </View>

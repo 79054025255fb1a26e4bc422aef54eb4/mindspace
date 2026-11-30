@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import MapView, { Circle, Marker } from 'react-native-maps';
 import { keepInside, PLACE_RADIUS_M } from '../place';
 import { accent } from '../theme';
+import { PlaceRadar } from './PlaceRadar';
 
 export type LatLon = { lat: number; lon: number };
 export type PlaceMapProps = {
@@ -12,13 +13,25 @@ export type PlaceMapProps = {
   value: LatLon;
   onChange: (p: LatLon) => void;
   height: number;
+  width: number;
 };
 
 /**
  * A real map (Apple Maps on iPhone, Google Maps on Android) around you: the 5 km circle and a
  * pin you drag, or touch the map to put it there. The pin can never leave the circle.
  */
-export function PlaceMap({ center, value, onChange, height }: PlaceMapProps) {
+export function PlaceMap(props: PlaceMapProps) {
+  const { center, value, onChange, height, width } = props;
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // A map that has not shown anything after a few seconds (no network, no map service…): the
+  // radar takes over, so a point can always be chosen.
+  useEffect(() => {
+    if (ready) return;
+    const t = setTimeout(() => setFailed(true), 4000);
+    return () => clearTimeout(t);
+  }, [ready]);
+  if (failed && !ready) return <PlaceRadar {...props} />;
   // Wide enough to show the whole circle with a margin.
   const latDelta = (PLACE_RADIUS_M * 2.6) / 110_574;
   const lonDelta = latDelta / Math.max(0.2, Math.cos((center.lat * Math.PI) / 180));
@@ -26,7 +39,9 @@ export function PlaceMap({ center, value, onChange, height }: PlaceMapProps) {
     onChange(keepInside(center, { lat: c.latitude, lon: c.longitude }));
   return (
     <MapView
-      style={[styles.map, { height }]}
+      // An explicit size: a map created with a width of 0 can stay blank.
+      style={[styles.map, { height, width }]}
+      onMapReady={() => setReady(true)}
       initialRegion={{
         latitude: center.lat,
         longitude: center.lon,
@@ -56,4 +71,4 @@ export function PlaceMap({ center, value, onChange, height }: PlaceMapProps) {
   );
 }
 
-const styles = StyleSheet.create({ map: { alignSelf: 'stretch', borderRadius: 18 } });
+const styles = StyleSheet.create({ map: { alignSelf: 'center', borderRadius: 18 } });
