@@ -175,7 +175,7 @@ src/
 
 ## 7. Interface et performance
 
-- [ ] Animation de la caméra sortie de React (Reanimated ou Skia) → 60 images/s
+- [x] Animation de la caméra sortie de React (Reanimated) → 60 images/s ; Monde aussi sur le thread UI ; images gommées figées ; copies légères pour les murs (Skia : seulement si les mesures le demandent)
   - [ ] Gestes et caméra sur le thread UI (Gesture Handler 3 + Reanimated 4) : suivi 1:1, élan `withDecay`, effet élastique, pincement logarithmique, tour automatique près des bords quand on porte une image (indépendant des Hz), petit retour haptique aux coins — *code fait, à tester sur iPhone*
   - [ ] Inclinaison sur le thread UI (gravité Reanimated + filtre One-Euro + recentrage lent), coupée avec « Réduire les animations » — *code fait, à tester sur iPhone*
   - [ ] Rendu natif en Skia (salle + images dans un canvas GPU), avec recadrage libre et gomme ; le web garde les vues `matrix3d` ; panneau caché avec images/s pour comparer

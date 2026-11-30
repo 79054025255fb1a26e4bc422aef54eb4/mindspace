@@ -47,7 +47,8 @@ Monétisation prévue : freemium, abonnement pour les vidéos.
 - **Changer de page depuis un cerveau** : un glissement qui part à moins de 32 px d'un bord de l'écran, horizontal et rapide, change de page ; lent, il tourne la salle. Le geste de la salle est en activation manuelle (`manualActivation` + `GestureStateManager` dans `onTouchesMove` de `BrainView`) : il échoue pour laisser la main aux pages ou au feed.
 - Inclinaison (`src/tilt.tsx`) : capteur de gravité Reanimated lu et filtré sur le thread UI (filtre One-Euro + recentrage lent + bords doux), monté seulement quand le cerveau est visible, coupé si « Réduire les animations » est activé ; sur le web, événement `deviceorientation`.
 - `expo-blur` + `expo-linear-gradient` (verre), `expo-haptics` (vibrations). Seule la page visible est animée (`page` dans `PagerContext`). Une `Modal` qui contient un cerveau a besoin de son propre `GestureHandlerRootView`.
-- Globe : `d3-geo` + `react-native-svg` + `world-atlas`.
+- Globe : `src/globe.ts` (côtes `world-atlas` préparées une fois, rotation + projection orthographique + découpe à l'horizon en worklets) dessiné avec `react-native-svg` animé : tout le Monde tourne sur le thread UI.
+- Images au mur : copie légère `wallUri` (≤ 1024 px, l'original 2048 px reste pour l'éditeur) ; une image gommée est « figée » en PNG transparent (`baked`, `src/components/Baker.tsx`, react-native-view-shot).
 - Sauvegarde locale : AsyncStorage (`src/store.tsx`). Prévu : Supabase, RevenueCat.
 - UI en français.
 
