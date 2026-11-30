@@ -19,6 +19,7 @@ import { PagerContext, uid, useBrain } from '../store';
 import { Palette, accent, label } from '../theme';
 import { useStyles } from '../ThemeContext';
 import { FULL_CROP, Item, roomDims, roomSizes } from '../types';
+import { Baker } from '../components/Baker';
 import { ImageTray } from '../components/ImageTray';
 import { makeWallCopy } from '../images';
 import { layerInfo } from '../layers';
@@ -30,7 +31,8 @@ export function BrainScreen() {
   const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const { page } = useContext(PagerContext);
-  const { brain, setSize, addItem, updateItem, removeItem, moveLayer, updateWallUri } = useBrain();
+  const { brain, setSize, addItem, updateItem, removeItem, moveLayer, updateWallUri, setBaked } =
+    useBrain();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [panel, setPanel] = useState<'none' | 'size'>('none');
@@ -272,6 +274,8 @@ export function BrainScreen() {
         )}
       </View>
 
+      {/* Retouched posters become plain pictures in the background (lighter to draw). */}
+      <Baker items={brain.items} onBaked={setBaked} />
       <ImageTray visible={tray} onClose={() => setTray(false)} onPick={onPicked} />
 
       <ImageEditor

@@ -36,6 +36,8 @@ export type Item = {
   size: number;
   /** Author + license, for images found with the image search. */
   credit?: string;
+  /** Retouched poster captured once as a transparent PNG (see Baker); `key` = what it shows. */
+  baked?: { uri: string; key: string };
   /** Lighter copy (≤ 1024 px) shown on the walls; `uri` stays the full picture for the editor. */
   wallUri?: string;
   /** Tilt of the poster on its wall, in radians (clockwise when facing the wall). */
