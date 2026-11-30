@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { CameraState } from '../three/BrainScene';
 import { colors } from '../theme';
 import { Person } from '../types';
@@ -15,12 +15,15 @@ export function BrainViewer({ person, onClose }: { person: Person | null; onClos
   };
   return (
     <Modal visible animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.screen, { backgroundColor: person.brain.color }]}>
+      <View style={[styles.screen, { backgroundColor: colors.room }]}>
         <BrainView brain={person.brain} width={width} height={height} mode="view" camRef={cam} />
         <View style={styles.top} pointerEvents="box-none">
-          <View>
-            <Text style={styles.name}>{person.name}</Text>
-            <Text style={styles.place}>{person.place}</Text>
+          <View style={styles.who}>
+            <Image source={{ uri: person.avatar }} style={styles.avatar} />
+            <View>
+              <Text style={styles.name}>{person.name}</Text>
+              <Text style={styles.place}>{person.place}</Text>
+            </View>
           </View>
           <Pressable onPress={onClose} style={styles.close} hitSlop={10}>
             <Text style={styles.closeText}>✕</Text>
@@ -55,6 +58,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.line },
   name: { fontSize: 17, fontWeight: '700', color: colors.ink },
   place: { fontSize: 13, color: colors.muted },
   close: { ...pill, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },

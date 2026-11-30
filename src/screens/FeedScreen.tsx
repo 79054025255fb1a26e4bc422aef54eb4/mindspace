@@ -37,6 +37,7 @@ export function FeedScreen() {
             <BrainPost
               name={item.name}
               place={item.place}
+              avatar={item.avatar}
               brain={item.brain}
               width={cardW}
               active={visible.has(item.id) && !open}

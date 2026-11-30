@@ -9,6 +9,8 @@ export const colors = {
   ocean: '#EEF0F2',
   land: '#D9DCDF',
   dot: '#111111',
+  /** Every brain is the same white room: the images make it personal. */
+  room: '#F4F4F1',
 };
 
 export const radius = { sm: 10, md: 16, lg: 24, xl: 32 };

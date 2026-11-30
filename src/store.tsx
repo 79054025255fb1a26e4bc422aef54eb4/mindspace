@@ -10,7 +10,6 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 type BrainStore = {
   brain: Brain;
   ready: boolean;
-  setColor: (color: string) => void;
   setSize: (size: RoomSize) => void;
   addItem: (item: Item) => void;
   updateItem: (item: Item) => void;
@@ -26,7 +25,12 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
   // Load once, then save on every change.
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((raw) => raw && setBrain(JSON.parse(raw)))
+      .then((raw) => {
+        if (!raw) return;
+        // Older saves had a room color: drop it, the room is always white now.
+        const { size, items } = JSON.parse(raw) as Brain;
+        setBrain({ size, items });
+      })
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);
@@ -39,7 +43,6 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
     () => ({
       brain,
       ready,
-      setColor: (color) => setBrain((b) => ({ ...b, color })),
       setSize: (size) => setBrain((b) => ({ ...b, size })),
       addItem: (item) => setBrain((b) => ({ ...b, items: [...b.items, item] })),
       updateItem: (item) => setBrain((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? item : i)) })),

@@ -3,23 +3,38 @@
 Lis aussi `AGENTS.md` (règles Expo : utiliser `npx expo install`, vérifier la doc de la version du SDK).
 
 ## Vision
-App mobile d'inspiration visuelle. Slogan : **« viens dans ma tête »**. On ne construit pas un Pinterest en 3D : on construit un endroit où on a envie d'inviter quelqu'un pour lui montrer comment on pense.
+Réseau social mobile (iOS + Android). Slogan : **« viens dans ma tête »**. Chaque utilisateur a un **cerveau** : une pièce 3D qu'il remplit d'images pour montrer ses goûts et sa personnalité. **Le cerveau remplace la page de profil.** On ne fait pas défiler une grille d'images, on visite l'esprit de quelqu'un. (Pinterest pour la curation, Instagram pour le feed et les abonnements, Apple pour le minimalisme.)
 
-Vocabulaire : le **cerveau** = la pièce 3D de quelqu'un (on ne dit plus « salle » ni « zones »).
+Vocabulaire : **cerveau** (jamais « salle » ni « zones »).
 
-Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture sur l'écran du milieu :
-- **Gauche — Le monde** : globe qu'on fait tourner, points = cerveaux des gens. Toucher un point zoome et ouvre son cerveau. Les gens choisissent un point qu'ils aiment dans une zone autour d'eux : **jamais de position exacte**, ne jamais stocker la vraie géoloc côté serveur.
-- **Centre — Accueil** : feed vertical (comme Insta) qui montre **uniquement les cerveaux des autres**, chacun présenté comme un post carré avec juste le pseudo et la localisation en haut. Dans le carré on peut tourner la caméra (glisser). Pas de bouton « Garder ». Plus tard : un switch tout en haut pour passer de « cerveaux » à « images » ou « images découpées ».
-- **Droite — Mon cerveau** : l'éditeur de sa propre pièce 3D.
-  - On ne bouge que la **caméra** (rotation horizontale + zoom), pas de déplacement vertical, pas de marche.
-  - On place des images en 3D pour faire des jeux de profondeur (glisser l'image, curseurs profondeur et taille).
-  - On recadre et on découpe les images (formats portrait/carré/paysage, formes droit/arrondi/rond/arche), esthétique simple.
-  - On choisit la couleur de la pièce et sa taille (petit/moyen/grand).
+Trois écrans côte à côte, navigation par swipe (style Snapchat) ou par un HUD discret en haut, ouverture sur l'écran du milieu :
+- **Gauche — Monde** : globe qu'on fait tourner au doigt et qu'on zoome au pincement. Points = cerveaux des gens. Toucher un point zoome dessus et ouvre son cerveau. Chacun place son point où il veut dans une zone autour de chez lui : **jamais de position exacte, jamais de vraie géoloc stockée côté serveur**. Réglage prévu : être invisible sur la carte.
+- **Centre — Feed** : feed vertical montrant **uniquement des cerveaux**, chacun en post carré. En haut de chaque post, obligatoire : **photo de profil, pseudo, localisation**. Glisser sur le côté dans le carré tourne la caméra ; toucher le post ouvre le cerveau en plein écran. Plus tard : aimer, commenter, partager, enregistrer, suivre ; switch « cerveaux / images / images découpées ».
+- **Droite — Mon cerveau** : voir et modifier son cerveau. Plus tard : brouillons et publication de versions.
 
-Monétisation prévue : freemium, abonnement pour les vidéos.
+## Le cerveau
+- Pièce 3D **toujours blanche pour tout le monde** (pas de choix de couleur) : ce sont les images qui personnalisent.
+- Trois tailles fixes : petit / moyen / grand.
+- Images placées à différentes positions et profondeurs (jeux de profondeur).
+- Seule la **caméra** bouge : rotation horizontale + zoom au pincement. Pas de déplacement vertical, pas de marche.
+- Vraie 3D (three.js). Le prototype est un test de faisabilité mobile ; on ne passe en 2.5D que si les perfs posent problème.
+
+## L'éditeur
+- Import depuis le téléphone. Plus tard : recherche Unsplash/Pexels intégrée ; Pinterest seulement en source optionnelle via connexion officielle (ses propres épingles), jamais de scraping, jamais en dépendre.
+- Recadrage/découpe : formats portrait, carré, paysage + **format personnalisé** (on étire le cadre) ; formes droit, arrondi, rond, arche.
+- Déplacer une image en la glissant ; curseurs profondeur et taille.
+- **L'image d'origine n'est jamais modifiée** : le recadrage est stocké à part en paramètres (zoom, décalage, forme, format) et reste modifiable.
+- Plus tard : texte, vidéos (Premium), annuler/rétablir.
+
+## Plus tard (v2+)
+- Objets sociaux placés dans la pièce (abonnés, abonnements, bio). La confidentialité reste séparée : un objet ne montre jamais ce qu'elle cache.
+- Abonnements à la Instagram (pas d'amitié réciproque). Chacun choisit d'afficher ou non ses compteurs et listes ; masquer n'empêche pas de s'abonner. Partage : lien unique « viens dans mon cerveau » + QR code.
+- Brouillons + cerveau principal ; publier est toujours volontaire ; une publication pointe vers une **version figée** du cerveau.
+- Empreinte esthétique (recommandations) : transparente, RGPD, suppression possible. Pas prioritaire.
+- Freemium ~4,99 €/mois. Gratuit : 1 cerveau principal, quelques brouillons, stockage limité, social essentiel. Premium : plus de brouillons et de stockage, vidéos, options créatives. L'app doit rester intéressante en gratuit.
 
 ## Direction artistique
-Clean comme Apple : fond blanc cassé, ombres douces, noir pour les actions, très peu de couleur. Pas de glassmorphism partout. Les proportions et les animations font le travail. Tokens dans `src/theme.ts` — toujours les réutiliser.
+Blanc dominant, minimalisme Apple : fond blanc cassé, typographie élégante, ombres légères, noir pour les actions, très peu de couleur, HUD discret, animations fluides. Pas de glassmorphism partout. Tokens dans `src/theme.ts` — toujours les réutiliser.
 
 ## Stack
 - Expo (SDK 58) + React Native + TypeScript, doit tourner dans **Expo Go** (pas de module natif hors Expo Go sans en parler d'abord).

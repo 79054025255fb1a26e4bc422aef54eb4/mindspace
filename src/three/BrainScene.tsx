@@ -1,6 +1,7 @@
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import React, { Suspense, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { colors } from '../theme';
 import { Brain, formatRatio, Item, roomDims } from '../types';
 import { cutGeometry } from './cut';
 
@@ -28,9 +29,9 @@ function shade(hex: string, k: number) {
 
 function Room({ brain }: { brain: Brain }) {
   const { w, h, d } = roomDims[brain.size];
-  const wall = useMemo(() => new THREE.Color(brain.color), [brain.color]);
-  const side = useMemo(() => shade(brain.color, 0.94), [brain.color]);
-  const floor = useMemo(() => shade(brain.color, 0.88), [brain.color]);
+  const wall = useMemo(() => new THREE.Color(colors.room), []);
+  const side = useMemo(() => shade(colors.room, 0.94), []);
+  const floor = useMemo(() => shade(colors.room, 0.88), []);
   return (
     <group>
       {/* Floor */}
@@ -137,7 +138,7 @@ export function BrainScene({
 }) {
   return (
     <>
-      <color attach="background" args={[shade(brain.color, 0.97)]} />
+      <color attach="background" args={[shade(colors.room, 0.97)]} />
       <Room brain={brain} />
       {brain.items.map((it) => (
         <Suspense key={it.id} fallback={<PictureLoading item={it} />}>

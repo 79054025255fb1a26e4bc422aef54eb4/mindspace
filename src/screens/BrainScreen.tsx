@@ -6,7 +6,7 @@ import { ImageEditor } from '../components/ImageEditor';
 import { Slider } from '../components/Slider';
 import { uid, useBrain } from '../store';
 import { colors, radius, shadow } from '../theme';
-import { Format, Item, roomColors, RoomSize, roomDims } from '../types';
+import { Format, Item, RoomSize, roomDims } from '../types';
 
 const formatFor = (w: number, h: number): Format => (w / h > 1.2 ? 'landscape' : w / h < 0.85 ? 'portrait' : 'square');
 
@@ -19,15 +19,14 @@ const SIZES: { key: RoomSize; label: string }[] = [
 /** Right screen: your own brain, a room you arrange. */
 export function BrainScreen() {
   const { width, height } = useWindowDimensions();
-  const { brain, setColor, setSize, addItem, updateItem, removeItem } = useBrain();
+  const { brain, setSize, addItem, updateItem, removeItem } = useBrain();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [panel, setPanel] = useState<'none' | 'color' | 'size'>('none');
+  const [panel, setPanel] = useState<'none' | 'size'>('none');
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const selected = brain.items.find((i) => i.id === selectedId) ?? null;
   const { h, d } = roomDims[brain.size];
-  const dark = brain.color === '#2B2C30';
 
   const addImage = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
@@ -65,7 +64,7 @@ export function BrainScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: brain.color }]}>
+    <View style={[styles.screen, { backgroundColor: colors.room }]}>
       <BrainView
         brain={brain}
         width={width}
@@ -81,8 +80,8 @@ export function BrainScreen() {
 
       <View style={styles.header} pointerEvents="box-none">
         <View>
-          <Text style={[styles.title, dark && { color: '#fff' }]}>Mon cerveau</Text>
-          <Text style={[styles.caption, dark && { color: '#aaa' }]}>moi · Paris</Text>
+          <Text style={styles.title}>Mon cerveau</Text>
+          <Text style={styles.caption}>moi · Paris</Text>
         </View>
         <Pressable onPress={share} style={styles.pill}>
           <Text style={styles.pillText}>{copied ? 'Lien copié' : 'Partager'}</Text>
@@ -127,18 +126,6 @@ export function BrainScreen() {
           </View>
         ) : (
           <>
-            {panel === 'color' && (
-              <View style={[styles.card, styles.row]}>
-                {roomColors.map((c) => (
-                  <Pressable
-                    key={c.value}
-                    onPress={() => setColor(c.value)}
-                    style={[styles.swatch, { backgroundColor: c.value }, brain.color === c.value && styles.swatchOn]}
-                    accessibilityLabel={c.name}
-                  />
-                ))}
-              </View>
-            )}
             {panel === 'size' && (
               <View style={[styles.card, styles.row]}>
                 {SIZES.map((s) => (
@@ -156,14 +143,11 @@ export function BrainScreen() {
               <Pressable style={[styles.tool, styles.btnDark]} onPress={addImage}>
                 <Text style={[styles.btnText, { color: '#fff' }]}>+ Image</Text>
               </Pressable>
-              <Pressable style={styles.tool} onPress={() => setPanel(panel === 'color' ? 'none' : 'color')}>
-                <Text style={styles.btnText}>Couleur</Text>
-              </Pressable>
               <Pressable style={styles.tool} onPress={() => setPanel(panel === 'size' ? 'none' : 'size')}>
                 <Text style={styles.btnText}>Taille</Text>
               </Pressable>
             </View>
-            <Text style={[styles.caption, { textAlign: 'center' }, dark && { color: '#aaa' }]}>
+            <Text style={[styles.caption, { textAlign: 'center' }]}>
               Glisse pour tourner · touche une image pour la modifier
             </Text>
           </>
@@ -232,6 +216,4 @@ const styles = StyleSheet.create({
   },
   btnDark: { backgroundColor: colors.ink, borderColor: colors.ink },
   btnText: { fontSize: 14, fontWeight: '600', color: colors.ink },
-  swatch: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.line },
-  swatchOn: { borderWidth: 2.5, borderColor: colors.ink },
 });

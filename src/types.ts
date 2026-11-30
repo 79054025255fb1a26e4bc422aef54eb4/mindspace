@@ -24,9 +24,8 @@ export type Item = {
 
 export type RoomSize = 'S' | 'M' | 'L';
 
-/** A brain = a room you can look around in, with images placed at different depths. */
+/** A brain = a room you can look around in, with images placed at different depths. Always white. */
 export type Brain = {
-  color: string;
   size: RoomSize;
   items: Item[];
 };
@@ -36,6 +35,8 @@ export type Person = {
   id: string;
   name: string;
   place: string;
+  /** Profile photo, shown on top of every post. */
+  avatar: string;
   lat: number;
   lon: number;
   brain: Brain;
@@ -53,13 +54,3 @@ export const roomDims: Record<RoomSize, { w: number; h: number; d: number }> = {
   M: { w: 6, h: 3, d: 4.5 },
   L: { w: 9, h: 3.6, d: 7 },
 };
-
-export const roomColors: { name: string; value: string }[] = [
-  { name: 'Blanc', value: '#F4F4F1' },
-  { name: 'Sable', value: '#EDE5D8' },
-  { name: 'Rose', value: '#F0DFDA' },
-  { name: 'Sauge', value: '#DCE4D8' },
-  { name: 'Ciel', value: '#DAE3EB' },
-  { name: 'Béton', value: '#D6D5D2' },
-  { name: 'Nuit', value: '#2B2C30' },
-];

@@ -209,6 +209,7 @@ function PersonSheet({ person, onClose }: { person: Person | null; onClose: () =
               <BrainPost
                 name={person.name}
                 place={person.place}
+                avatar={person.avatar}
                 brain={person.brain}
                 width={postW}
                 onOpen={() => setVisiting(true)}
