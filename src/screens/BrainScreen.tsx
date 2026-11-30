@@ -147,13 +147,27 @@ export function BrainScreen() {
         {selected ? (
           <Glass style={styles.card}>
             <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
-            <Text style={styles.hint}>Glisse-la le long des murs, elle passe même les coins</Text>
+            <Text style={styles.hint}>
+              Glisse-la le long des murs · à deux doigts dessus : tourne et agrandis
+            </Text>
             <Slider
               label="Taille"
               value={selected.size}
               min={0.3}
               max={roomDims[brain.size].h - 0.2}
               onChange={(s) => updateItem({ ...selected, size: s })}
+            />
+            <Slider
+              label={`Rotation ${Math.round(((selected.angle ?? 0) * 180) / Math.PI)}°`}
+              value={((selected.angle ?? 0) * 180) / Math.PI}
+              min={-180}
+              max={180}
+              onChange={(deg) => {
+                // Sticks to straight angles (0°, ±90°, 180°) within 4°.
+                const straight = Math.round(deg / 90) * 90;
+                const d = Math.abs(deg - straight) < 4 ? straight : deg;
+                updateItem({ ...selected, angle: (d * Math.PI) / 180 });
+              }}
             />
             {layers.above + layers.below > 0 && (
               // Only shown when the image overlaps another one: one tap = one visible change.

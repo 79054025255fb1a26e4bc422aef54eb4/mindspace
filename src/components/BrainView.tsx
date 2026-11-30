@@ -5,6 +5,7 @@ import {
   GestureDetector,
   usePanGesture,
   usePinchGesture,
+  useRotationGesture,
   useSimultaneousGestures,
   useTapGesture,
 } from 'react-native-gesture-handler';
@@ -116,7 +117,7 @@ export function BrainView({
 
   /** What the current touch does: look around, or carry the selected image. */
   const touch = useRef({
-    kind: 'look' as 'look' | 'item',
+    kind: 'look' as 'look' | 'item' | 'twist',
     yaw: 0,
     pitch: 0,
     dolly: 0,
@@ -126,6 +127,16 @@ export function BrainView({
     dv: 0,
     x: 0,
     y: 0,
+  });
+  /** Two fingers on the selected image (see startTwist): declared before the gestures use it. */
+  const twist = useRef({
+    on: false,
+    item: null as Item | null,
+    scale: 1,
+    rot: 0,
+    snapped: true,
+    /** Pinch and rotation each begin / finalize: the twist ends when both are done. */
+    live: 0,
   });
   // While dragging an image we render a local copy and only save on release.
   const [dragged, setDragged] = useState<Item | null>(null);
@@ -300,6 +311,8 @@ export function BrainView({
       tc.kind = 'look';
       tc.item = null;
     }
+    // After a twist, lifting the fingers must not fling the camera.
+    if (tc.kind === 'twist') tc.kind = 'look';
   };
 
   const pan = usePanGesture({
@@ -348,6 +361,8 @@ export function BrainView({
       const tc = touch.current;
       tc.x = e.x;
       tc.y = e.y;
+      // Two fingers on the image: the twist / pinch drives it, the camera stays put.
+      if (twist.current.on || tc.kind === 'twist') return;
       if (tc.kind === 'item') {
         carry();
         return;
@@ -366,7 +381,59 @@ export function BrainView({
     onFinalize: endTouch,
   });
 
-  // Pinch to walk forward / back (never through the walls).
+  /**
+   * Two fingers on the selected image: twist to tilt it, pinch to resize it (like a sticker).
+   * Two fingers anywhere else: pinch walks forward / back.
+   */
+  const startTwist = (x: number, y: number) => {
+    const tw = twist.current;
+    if (tw.on) return true;
+    const { mode: m, selectedId: sel, brain: b } = live2.current;
+    if (m !== 'edit' || !sel) return false;
+    const hit = pick(x, y);
+    if (!hit || hit.item.id !== sel) return false;
+    // Take over from a one-finger carry if there was one.
+    const base = draggedRef.current ?? b.items.find((i) => i.id === sel) ?? null;
+    if (!base) return false;
+    touch.current.kind = 'twist';
+    touch.current.item = null;
+    Object.assign(tw, { on: true, item: base, scale: 1, rot: 0, snapped: true });
+    tap('select');
+    return true;
+  };
+  const applyTwist = () => {
+    const tw = twist.current;
+    if (!tw.on || !tw.item) return;
+    let angle = (tw.item.angle ?? 0) + tw.rot;
+    // Snaps to straight (0°, ±90°, 180°) within ~4°, with a tick when it lands.
+    const straight = Math.round(angle / (Math.PI / 2)) * (Math.PI / 2);
+    const snap = Math.abs(angle - straight) < 0.07;
+    if (snap) angle = straight;
+    if (snap && !tw.snapped) tap('select');
+    tw.snapped = snap;
+    angle = Math.atan2(Math.sin(angle), Math.cos(angle));
+    const next = clampOnWall(brainRef.current, {
+      ...tw.item,
+      size: tw.item.size * tw.scale,
+      angle: Math.abs(angle) < 1e-6 ? 0 : angle,
+    });
+    draggedRef.current = next;
+    setDragged(next);
+  };
+  const beginTwoFingers = () => {
+    twist.current.live++;
+  };
+  const endTwist = () => {
+    const tw = twist.current;
+    tw.live = Math.max(0, tw.live - 1);
+    if (!tw.on || tw.live > 0) return;
+    tw.on = false;
+    tw.item = null;
+    if (draggedRef.current) live2.current.onMoveItem?.(draggedRef.current);
+    draggedRef.current = null;
+    setDragged(null);
+  };
+
   const pinch = usePinchGesture({
     runOnJS: true,
     disableReanimated: true,
@@ -374,11 +441,38 @@ export function BrainView({
     block: pager,
     onBegin: () => {
       touch.current.dolly = target.current!.dolly;
+      beginTwoFingers();
+    },
+    onActivate: (e) => {
+      startTwist(e.focalX, e.focalY);
     },
     onUpdate: (e) => {
+      if (twist.current.on) {
+        twist.current.scale = e.scale;
+        applyTwist();
+        return;
+      }
       const lim = walkLimit(live2.current.brain);
       target.current!.dolly = clamp(touch.current.dolly + Math.log(e.scale) * 3, -lim, lim);
     },
+    onFinalize: endTwist,
+  });
+
+  const rotation = useRotationGesture({
+    runOnJS: true,
+    disableReanimated: true,
+    enabled: mode === 'edit',
+    block: pager,
+    onBegin: beginTwoFingers,
+    onActivate: (e) => {
+      startTwist(e.anchorX, e.anchorY);
+    },
+    onUpdate: (e) => {
+      if (!twist.current.on) return;
+      twist.current.rot = e.rotation;
+      applyTwist();
+    },
+    onFinalize: endTwist,
   });
 
   const tapGesture = useTapGesture({
@@ -396,7 +490,7 @@ export function BrainView({
     },
   });
 
-  const gesture = useSimultaneousGestures(pan, pinch, tapGesture);
+  const gesture = useSimultaneousGestures(pan, pinch, rotation, tapGesture);
 
   return (
     <GestureDetector gesture={gesture}>

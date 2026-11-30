@@ -3,14 +3,15 @@
  * on top. Moving an image one layer up / down only counts the images it actually overlaps,
  * so every tap shows a change (jumping above a far-away image would do nothing visible).
  */
-import { Item, itemRatio } from './types';
+import { itemExtents } from './scene';
+import { Item } from './types';
 
 /** Do two images overlap on the wall? (Images on different walls never do: each stays on its own.) */
 export function overlaps(a: Item, b: Item) {
   if (a.wall !== b.wall) return false;
-  const ahw = (a.size * itemRatio(a)) / 2;
-  const bhw = (b.size * itemRatio(b)) / 2;
-  return Math.abs(a.u - b.u) < ahw + bhw && Math.abs(a.v - b.v) < a.size / 2 + b.size / 2;
+  const ea = itemExtents(a);
+  const eb = itemExtents(b);
+  return Math.abs(a.u - b.u) < ea.hw + eb.hw && Math.abs(a.v - b.v) < ea.hh + eb.hh;
 }
 
 /** How many overlapping images are above and below this one. */

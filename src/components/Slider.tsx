@@ -75,7 +75,7 @@ export function Slider({
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     wrap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    label: { width: 72, fontSize: 13, color: c.soft, fontWeight: '600' },
+    label: { width: 96, fontSize: 13, color: c.soft, fontWeight: '600' },
     hit: { flex: 1, height: 32, justifyContent: 'center' },
     track: {
       height: 6,

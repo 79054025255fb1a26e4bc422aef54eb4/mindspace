@@ -21,8 +21,9 @@ Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture s
   - Cerveau vide = la salle + une carte d'accueil pour ajouter sa première image.
   - Ajout d'images : au premier lancement on demande l'accès aux photos (comme Snap) ; « + Image » ouvre un tiroir avec ses photos (récentes d'abord) et, en glissant sur le côté, une recherche d'images (Openverse pour l'instant).
   - Images : collées sur le mur en face de soi, on les fait glisser le long des murs (elles passent les coins) et monter/descendre, curseur taille, retouche : **recadrage libre** (4 encoches sur les côtés, poignée de rotation au-dessus du cadre façon Canva, jamais au-delà de la photo) et **gomme** (effacer / restaurer, utilisable en partant de l'extérieur de l'image). Plus de formats ni de formes imposés : si on veut de l'arrondi, on le gomme soi-même. Toujours gardées entièrement sur leur mur.
+  - Rotation de l'affiche sur son mur (`angle` de l'`Item`) : à deux doigts posés sur l'image sélectionnée (tourner + pincer pour la taille, aimanté à 0/90°), ou curseur « Rotation ». À deux doigts ailleurs, on avance dans la salle.
   - Couches : « Devant » / « Derrière » font passer l'image au-dessus / au-dessous de la prochaine image qu'elle chevauche vraiment (l'ordre de `items` = l'ordre d'affichage, `src/layers.ts`).
-  - Taille de la salle : petite / moyenne / grande. **Pas de choix de couleur** (retiré à la demande).
+  - Taille de la salle : petite / moyenne / grande (réduites : la grande = l'ancienne moyenne, `layout` 2 ; les anciens cerveaux sont mis à l'échelle au chargement). **Pas de choix de couleur** (retiré à la demande).
   - Ludique : apparition avec rebond, retours haptiques, boutons qui rebondissent, élan quand on tourne.
 
 Bouton **paramètres** rond en haut à gauche (halo gris, pastille graphite, roue blanche) : apparence **Auto / Clair / Sombre**. En **mode sombre** toute l'interface s'inverse (palettes dans `src/theme.ts`, `useTheme()` / `useStyles()` dans `src/ThemeContext.tsx`) mais **l'intérieur des cerveaux reste une salle blanche** (couleurs d'intérieur : plus tard, sans doute avec l'abonnement).

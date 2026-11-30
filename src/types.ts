@@ -36,6 +36,8 @@ export type Item = {
   size: number;
   /** Author + license, for images found with the image search. */
   credit?: string;
+  /** Tilt of the poster on its wall, in radians (clockwise when facing the wall). */
+  angle?: number;
 };
 
 export type RoomSize = 'S' | 'M' | 'L';
@@ -44,6 +46,8 @@ export type RoomSize = 'S' | 'M' | 'L';
 export type Brain = {
   size: RoomSize;
   items: Item[];
+  /** Version of the room sizes the positions were made for (2 = the smaller rooms). */
+  layout?: number;
 };
 
 /** Who can comment on a brain (set by its owner). */
@@ -72,8 +76,18 @@ export type Person = {
 export const itemRatio = (it: Pick<Item, 'crop' | 'imgW' | 'imgH'>) =>
   (it.crop.w * it.imgW) / (it.crop.h * it.imgH);
 
-/** Room dimensions in meters: width (x), height, depth (z). */
+/**
+ * Room dimensions in meters: width (x), height, depth (z). Layout 2: everything scaled down so
+ * the large room is the old medium one (cozier, images read bigger).
+ */
 export const roomDims: Record<RoomSize, { w: number; h: number; d: number }> = {
+  S: { w: 4.6, h: 2.8, d: 4.6 },
+  M: { w: 7.2, h: 3.1, d: 7.2 },
+  L: { w: 11, h: 3.6, d: 11 },
+};
+export const LAYOUT = 2;
+/** The rooms of layout 1, to scale older brains down without breaking their arrangement. */
+export const roomDimsV1: Record<RoomSize, { w: number; h: number; d: number }> = {
   S: { w: 7, h: 3.2, d: 7 },
   M: { w: 11, h: 3.6, d: 11 },
   L: { w: 17, h: 4.2, d: 17 },

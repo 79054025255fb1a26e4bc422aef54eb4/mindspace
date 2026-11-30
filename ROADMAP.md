@@ -224,6 +224,8 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Arêtes des murs plus marquées
   - [x] Recherche « ne répond pas » → pages de 20 (limite Openverse sans compte) + secours Wikimedia Commons
   - [ ] Gomme : zoom à deux doigts pour les détails
+  - [x] Rotation de l'image posée (deux doigts dessus ou curseur), en plus de la rotation du recadrage
+  - [x] Salles réduites (la grande = l'ancienne moyenne), anciens cerveaux mis à l'échelle
   - [x] Monde saccadé → animé seulement sur sa page (il tournait en fond 60 fois/s), une seule boucle, côtes simplifiées selon le zoom, élan
   - [x] Couches : Devant / Derrière, une image qui chevauche à la fois
   - [x] Bouton paramètres (haut gauche) + écran Paramètres

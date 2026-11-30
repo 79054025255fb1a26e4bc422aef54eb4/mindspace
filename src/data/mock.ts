@@ -1,6 +1,6 @@
 // Placeholder content until there is a backend. Images come from picsum.photos.
 import { clampOnWall, wallHit } from '../scene';
-import { Brain, FULL_CROP, Item, Person } from '../types';
+import { Brain, FULL_CROP, Item, LAYOUT, Person } from '../types';
 
 /** Only used to ask picsum for pictures of different shapes. */
 type Format = 'portrait' | 'square' | 'landscape';
@@ -13,7 +13,7 @@ const SIZES: Record<Format, [number, number]> = {
 };
 
 let n = 0;
-const ROOM: Brain = { size: 'M', items: [] };
+const ROOM: Brain = { size: 'M', items: [], layout: LAYOUT };
 
 /** Place an image on the wall you see at a given angle (degrees, 0 = straight ahead, + = to the right). */
 const item = (
@@ -36,12 +36,12 @@ const item = (
     wall,
     u,
     v: height,
-    size: size * 1.5, // posters read better a bit bigger on walls a few meters away
+    size: size * 0.95, // scaled with the rooms (layout 2): same look as before, in a cozier room
   });
 };
 
 /** A fresh brain is an empty white room, waiting for you. */
-export const defaultBrain: Brain = { size: 'M', items: [] };
+export const defaultBrain: Brain = { size: 'M', items: [], layout: LAYOUT };
 
 type Spot = [Format, number, number, number, number];
 
@@ -73,6 +73,7 @@ const layouts: Spot[][] = [
 
 const brainOf = (key: string, layout: number): Brain => ({
   size: 'M',
+  layout: LAYOUT,
   items: layouts[layout].map(([f, ang, d, h, s], i) => item(`${key}${i}`, f, ang, d, h, s)),
 });
 

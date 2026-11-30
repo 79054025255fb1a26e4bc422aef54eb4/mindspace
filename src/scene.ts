@@ -283,19 +283,34 @@ export function screenToWall(
   };
 }
 
-/** Keep an image fully on its wall and between floor and ceiling. */
+/**
+ * Half width / half height of the box around an image on its wall, its tilt included
+ * (a tilted poster takes more room).
+ */
+export function itemExtents(item: Item, size = item.size) {
+  const r = itemRatio(item);
+  const c = Math.abs(Math.cos(item.angle ?? 0));
+  const s = Math.abs(Math.sin(item.angle ?? 0));
+  return { hw: (size / 2) * (r * c + s), hh: (size / 2) * (r * s + c) };
+}
+
+/** Keep an image fully on its wall and between floor and ceiling (tilt included). */
 export function clampOnWall(brain: Brain, item: Item): Item {
   const { h } = roomDims[brain.size];
   const half = wallBasis(brain, item.wall).half;
-  const ratio = itemRatio(item);
-  // Tall enough to see, never taller than the wall, never wider than it (free crops can be wide).
-  const size = clamp(item.size, 0.25, Math.min(h - 0.2, (2 * half - 0.1) / ratio));
-  const hw = (size * ratio) / 2;
+  // Size at which the tilted box exactly fills the wall's height / width.
+  const unit = itemExtents(item, 1);
+  const size = clamp(
+    item.size,
+    0.25,
+    Math.min((h - 0.2) / (2 * unit.hh), (2 * half - 0.1) / (2 * unit.hw))
+  );
+  const { hw, hh } = itemExtents(item, size);
   return {
     ...item,
     size,
     u: clamp(item.u, -half + hw + 0.05, half - hw - 0.05),
-    v: clamp(item.v, size / 2 + 0.05, h - size / 2 - 0.05),
+    v: clamp(item.v, hh + 0.05, h - hh - 0.05),
   };
 }
 
@@ -321,11 +336,14 @@ export function itemCorners(brain: Brain, item: Item, grow = 1): V3[] {
   const c = itemCenter(brain, item);
   const hh = (item.size * grow) / 2;
   const hw = hh * itemRatio(item);
-  const at = (sx: number, sy: number): V3 => [
-    c[0] + b.right[0] * hw * sx,
-    c[1] + hh * sy,
-    c[2] + b.right[2] * hw * sx,
-  ];
+  // Tilt in the wall's plane (x along the wall, y up), clockwise when facing the wall.
+  const ca = Math.cos(item.angle ?? 0);
+  const sa = Math.sin(item.angle ?? 0);
+  const at = (sx: number, sy: number): V3 => {
+    const x = hw * sx * ca + hh * sy * sa;
+    const y = -hw * sx * sa + hh * sy * ca;
+    return [c[0] + b.right[0] * x, c[1] + y, c[2] + b.right[2] * x];
+  };
   return [at(-1, 1), at(1, 1), at(1, -1), at(-1, -1)];
 }
 

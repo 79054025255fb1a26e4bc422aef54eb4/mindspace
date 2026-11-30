@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { defaultBrain } from './data/mock';
 import { moveLayer } from './layers';
 import { clamp, clampOnWall, wallHit } from './scene';
-import { Brain, Item, RoomSize } from './types';
+import { Brain, Item, RoomSize, LAYOUT, roomDims, roomDimsV1 } from './types';
 
 // v3: brains are 360° rooms; positions are around the room center.
 const KEY = 'mindspace.brain.v3';
@@ -56,8 +56,14 @@ function legacyCrop(it: LegacyItem) {
 
 /** Brings brains saved by older versions up to date. */
 function migrate(b: Brain): Brain {
+  // Rooms got smaller (layout 2): scale positions and sizes so the arrangement stays the same.
+  const old = (b.layout ?? 1) < LAYOUT ? roomDimsV1[b.size] : null;
+  const now = roomDims[b.size];
+  const kx = old ? now.w / old.w : 1;
+  const ky = old ? now.h / old.h : 1;
   return {
     ...b,
+    layout: LAYOUT,
     items: b.items.map((raw) => {
       let it = raw as LegacyItem;
       // Images used to float freely (`pos`); now they are stuck on walls.
@@ -72,6 +78,7 @@ function migrate(b: Brain): Brain {
         delete (rest as { shape?: unknown }).shape;
         it = { ...rest, crop: legacyCrop(it) };
       }
+      if (old) it = { ...it, u: it.u * kx, v: it.v * ky, size: it.size * ky };
       return clampOnWall(b, it);
     }),
   };
@@ -84,7 +91,12 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
   // Load once, then save on every change.
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((raw) => raw && setBrain(migrate({ ...defaultBrain, ...JSON.parse(raw) })))
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        // No `layout` saved = made for the old, bigger rooms.
+        setBrain(migrate({ ...defaultBrain, ...saved, layout: saved.layout ?? 1 }));
+      })
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);
@@ -99,7 +111,11 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
       ready,
       // Changing the room size keeps every image on its wall, nudged back inside if needed.
       setSize: (size) =>
-        setBrain((b) => ({ size, items: b.items.map((i) => clampOnWall({ ...b, size }, i)) })),
+        setBrain((b) => ({
+          ...b,
+          size,
+          items: b.items.map((i) => clampOnWall({ ...b, size }, i)),
+        })),
       addItem: (item) => setBrain((b) => ({ ...b, items: [...b.items, item] })),
       updateItem: (item) =>
         setBrain((b) => ({
