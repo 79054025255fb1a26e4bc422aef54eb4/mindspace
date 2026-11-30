@@ -17,6 +17,7 @@ import { PagerContext, uid, useBrain } from '../store';
 import { accent, colors, label } from '../theme';
 import { FULL_CROP, Item, roomDims, roomSizes } from '../types';
 import { ImageTray } from '../components/ImageTray';
+import { layerInfo } from '../layers';
 import { Picked } from '../photos';
 
 const BRAIN_PAGE = 2;
@@ -24,7 +25,7 @@ const BRAIN_PAGE = 2;
 export function BrainScreen() {
   const { width, height } = useWindowDimensions();
   const { page } = useContext(PagerContext);
-  const { brain, setSize, addItem, updateItem, removeItem } = useBrain();
+  const { brain, setSize, addItem, updateItem, removeItem, moveLayer } = useBrain();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [panel, setPanel] = useState<'none' | 'size'>('none');
@@ -49,6 +50,7 @@ export function BrainScreen() {
   }, [active, welcome]);
 
   const selected = brain.items.find((i) => i.id === selectedId) ?? null;
+  const layers = selected ? layerInfo(brain.items, selected.id) : { above: 0, below: 0 };
   const empty = brain.items.length === 0;
 
   // Adding an image opens the drawer (your photos, or image search); the pick goes to the editor.
@@ -151,6 +153,29 @@ export function BrainScreen() {
               max={roomDims[brain.size].h - 0.2}
               onChange={(s) => updateItem({ ...selected, size: s })}
             />
+            {layers.above + layers.below > 0 && (
+              // Only shown when the image overlaps another one: one tap = one visible change.
+              <View style={styles.row}>
+                <GlassButton
+                  icon="arrow-up"
+                  label="Devant"
+                  disabled={layers.above === 0}
+                  onPress={() => {
+                    tap('select');
+                    moveLayer(selected.id, 'up');
+                  }}
+                />
+                <GlassButton
+                  icon="arrow-down"
+                  label="Derrière"
+                  disabled={layers.below === 0}
+                  onPress={() => {
+                    tap('select');
+                    moveLayer(selected.id, 'down');
+                  }}
+                />
+              </View>
+            )}
             <View style={styles.row}>
               <GlassButton
                 label="Retoucher"

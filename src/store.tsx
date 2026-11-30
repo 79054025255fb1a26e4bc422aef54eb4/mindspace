@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NativeGesture } from 'react-native-gesture-handler';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { defaultBrain } from './data/mock';
+import { moveLayer } from './layers';
 import { clamp, clampOnWall, wallHit } from './scene';
 import { Brain, Item, RoomSize } from './types';
 
@@ -17,6 +18,8 @@ type BrainStore = {
   addItem: (item: Item) => void;
   updateItem: (item: Item) => void;
   removeItem: (id: string) => void;
+  /** One layer up / down among the images it overlaps (see layers.ts). */
+  moveLayer: (id: string, dir: 'up' | 'down') => void;
 };
 
 const Ctx = createContext<BrainStore | null>(null);
@@ -104,6 +107,7 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
           items: b.items.map((i) => (i.id === item.id ? clampOnWall(b, item) : i)),
         })),
       removeItem: (id) => setBrain((b) => ({ ...b, items: b.items.filter((i) => i.id !== id) })),
+      moveLayer: (id, dir) => setBrain((b) => ({ ...b, items: moveLayer(b.items, id, dir) })),
     }),
     [brain, ready]
   );

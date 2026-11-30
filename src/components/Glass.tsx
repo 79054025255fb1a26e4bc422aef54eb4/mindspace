@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -98,19 +99,26 @@ export function GlassButton({
   onPress,
   active,
   danger,
+  disabled,
+  icon,
   style,
 }: {
   label: string;
   onPress?: () => void;
   active?: boolean;
   danger?: boolean;
+  disabled?: boolean;
+  /** Optional Ionicons glyph before the label. */
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
   style?: StyleProp<ViewStyle>;
 }) {
   if (active) return <PrimaryButton label={label} onPress={onPress} style={style} />;
+  const color = danger ? '#D03A2F' : colors.ink;
   return (
-    <Bouncy onPress={onPress} style={style}>
-      <Glass radius={999} style={styles.pill}>
-        <Text style={[styles.label, danger && { color: '#D03A2F' }]}>{label}</Text>
+    <Bouncy onPress={onPress} style={[style, disabled && { opacity: 0.35 }]} disabled={disabled}>
+      <Glass radius={999} style={[styles.pill, icon && styles.pillIcon]}>
+        {icon && <Ionicons name={icon} size={16} color={color} />}
+        <Text style={[styles.label, { color }]}>{label}</Text>
       </Glass>
     </Bouncy>
   );
@@ -181,6 +189,7 @@ const styles = StyleSheet.create({
   rim: { ...StyleSheet.absoluteFill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)' },
   specular: { position: 'absolute', top: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.95)' },
   pill: { paddingHorizontal: 18, paddingVertical: 11 },
+  pillIcon: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15 },
   label: { fontSize: 15, fontWeight: '600', color: colors.ink, letterSpacing: -0.2 },
   primaryShadow: {
     borderRadius: 999,
