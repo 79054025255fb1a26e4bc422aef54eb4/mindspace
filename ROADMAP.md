@@ -177,7 +177,7 @@ src/
 
 - [ ] Animation de la caméra sortie de React (Reanimated ou Skia) → 60 images/s
   - [ ] Étapes 1+2 : gestes (Gesture Handler 3) et caméra (Reanimated 4) sur le thread UI, suivi du doigt 1:1, élan `withDecay`, effet élastique en haut/bas et au pincement, pincement logarithmique, pager bloqué sans re-rendu, petit retour haptique quand une image passe un coin — *code fait, à tester sur iPhone*
-  - [ ] Étape 3 : inclinaison via `useAnimatedSensor` (thread UI) + filtre One-Euro + recentrage lent
+  - [ ] Étape 3 : inclinaison via `useAnimatedSensor` (gravité, thread UI) + filtre One-Euro + recentrage lent + bords doux, capteur seulement quand visible, coupée avec « Réduire les animations » ; web via `deviceorientation` — *code fait, à tester sur iPhone (sens de la parallaxe)*
   - [ ] Étape 4 : rendu natif en Skia (salle + posters en texture avec mipmaps) ; le web garde `matrix3d`
   - [ ] Étape 5 : images redimensionnées à l'import, captures fixes dans le feed, mesure en `--no-dev`
 - [ ] `expo-image` avec cache, miniatures dans le feed, pleine résolution en plein écran

@@ -1,4 +1,3 @@
-import { DeviceMotion } from 'expo-sensors';
 import React, { memo, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View, ViewStyle } from 'react-native';
 import {
@@ -15,7 +14,7 @@ import Animated, {
   SharedValue,
   useAnimatedStyle,
   useDerivedValue,
-  useFrameCallback,
+  useReducedMotion,
   useSharedValue,
   withDecay,
   withSpring,
@@ -42,6 +41,7 @@ import {
   wallHit,
 } from '../scene';
 import { PagerContext } from '../store';
+import { TiltDriver, useTilt } from '../tilt';
 import { Brain, formatRatio, Item } from '../types';
 import { tap } from './Glass';
 import { CutPreview } from './ImageEditor';
@@ -49,7 +49,7 @@ import { RoomBackdrop } from './RoomBackdrop';
 
 /**
  * - feed: drag sideways to look around 360°, tap = onPress, vertical drag scrolls the feed.
- * - view: drag to look around (and up/down a bit), pinch to walk forward.
+ * - view: drag to look around (and up/down a bit), pinch to walk forward, tilt the phone for parallax.
  * - edit: same, plus tap selects an image and dragging a selected image slides it along the walls.
  *
  * Everything that moves runs on the UI thread: gestures (Gesture Handler) write the
@@ -62,8 +62,6 @@ export type BrainViewMode = 'feed' | 'view' | 'edit';
 const BASE_W = 360;
 const IS_WEB = Platform.OS === 'web';
 
-/** How quickly the tilt catches up with the sensor (1/s). Smooths its 30 Hz steps. */
-const TILT_RATE = 14;
 /** Spin keeps going after a fling and slows down like an iOS list. Per millisecond. */
 const DECELERATION = 0.996;
 /** Pinch: meters walked per unit of log(scale). Same feel on every screen size. */
@@ -200,57 +198,16 @@ export function BrainView({
     if (spawn && live) spawnT.value = withTiming(0, { duration: 1700, easing: Easing.bezier(0.16, 1, 0.3, 1) });
   }, [spawn, live, spawnT]);
 
-  // ---------- Tilt: the camera shifts a little, you feel the depth of the room ----------
-  const rawTiltX = useSharedValue(0);
-  const rawTiltY = useSharedValue(0);
-  const tiltX = useSharedValue(0);
-  const tiltY = useSharedValue(0);
-  const tiltLoop = useFrameCallback((f) => {
-    const dx = rawTiltX.value - tiltX.value;
-    const dy = rawTiltY.value - tiltY.value;
-    if (Math.abs(dx) + Math.abs(dy) < 0.0002) return;
-    // Frame-rate independent smoothing: same feel at 60 and 120 Hz.
-    const a = 1 - Math.exp((-TILT_RATE * (f.timeSincePreviousFrame ?? 16)) / 1000);
-    tiltX.value += dx * a;
-    tiltY.value += dy * a;
-  }, false);
-
-  useEffect(() => {
-    tiltLoop.setActive(live);
-    if (!live) return;
-    let sub: { remove: () => void } | null = null;
-    let base: number | null = null;
-    let cancelled = false;
-    DeviceMotion.isAvailableAsync()
-      .then((ok) => {
-        if (!ok || cancelled) return;
-        DeviceMotion.setUpdateInterval(33);
-        sub = DeviceMotion.addListener(({ rotation }) => {
-          if (!rotation) return;
-          if (base === null) base = rotation.beta;
-          rawTiltX.value = clamp(rotation.gamma, -0.6, 0.6) * 1.1;
-          rawTiltY.value = clamp(rotation.beta - base, -0.4, 0.4) * 0.6;
-        });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      sub?.remove();
-      tiltLoop.setActive(false);
-      rawTiltX.value = 0;
-      rawTiltY.value = 0;
-      tiltX.value = 0;
-      tiltY.value = 0;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live]);
+  // ---------- Tilt (parallax): sensor only while on screen, off with "reduce motion" ----------
+  const tilt = useTilt();
+  const reduceMotion = useReducedMotion();
 
   // ---------- The camera actually drawn ----------
   const drawn = useDerivedValue(() => {
     const s = spawnT.value;
     return cameraFor(
       { yaw: cam.yaw.value + SPAWN.yaw * s, pitch: cam.pitch.value + SPAWN.pitch * s, dolly: cam.dolly.value + SPAWN.dolly * s },
-      { x: tiltX.value, y: tiltY.value },
+      { x: tilt.x.value, y: tilt.y.value },
       brainSV.value,
     );
   });
@@ -403,6 +360,7 @@ export function BrainView({
   return (
     <GestureDetector gesture={gesture} touchAction={isFeed ? 'pan-y' : 'none'}>
       <View style={[{ width, height, overflow: 'hidden', backgroundColor: '#FFFFFF' }, style]}>
+        {live && !reduceMotion && <TiltDriver tilt={tilt} />}
         <RoomBackdrop v={v} cam={drawn} brain={brain} />
         {brain.items.map((it) => {
           const born = !seen.current!.has(it.id);

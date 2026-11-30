@@ -39,7 +39,8 @@ Monétisation prévue : freemium, abonnement pour les vidéos.
 - Découpe des images : `src/cut.ts` (rayons des coins), partagée entre l'éditeur et la scène.
 - **Fluidité : rien ne passe par React pendant qu'on regarde autour.** La caméra est dans des *shared values* Reanimated (`src/camera.ts`), les gestes sont des hooks Gesture Handler 3 qui tournent sur le thread UI, les posters (`useAnimatedStyle`) et les faces de la salle (`useAnimatedProps` sur des `Path` SVG) se recalculent sur le thread UI. React ne se re-rend que quand le cerveau change. Les fonctions de `scene.ts` marquées `'worklet'` tournent à chaque frame : peu d'allocations, et un helper doit être défini **avant** les fonctions qui l'utilisent (sinon erreur au chargement). Pas de lissage pendant que le doigt bouge (suivi 1:1) ; tout ce qui est lissé l'est en fonction du temps (`dt`), jamais « par frame ».
 - Le pager (`App.tsx`) est un geste natif connu de Gesture Handler (`pagerGesture` dans `PagerContext`) : les gestes d'un cerveau le `block`ent. Une `Modal` a besoin de son propre `GestureHandlerRootView`.
-- `expo-sensors` (inclinaison), `expo-blur` + `expo-linear-gradient` (verre), `expo-haptics` (vibrations). Seule la page visible est animée (`page` dans `PagerContext`).
+- Inclinaison (`src/tilt.tsx`) : capteur de gravité Reanimated lu et filtré sur le thread UI (filtre One-Euro + recentrage lent + bords doux), monté seulement quand le cerveau est visible, coupé si « Réduire les animations » est activé ; sur le web, événement `deviceorientation`.
+- `expo-blur` + `expo-linear-gradient` (verre), `expo-haptics` (vibrations). Seule la page visible est animée (`page` dans `PagerContext`).
 - Globe : `d3-geo` + `react-native-svg` + `world-atlas`.
 - Sauvegarde locale : AsyncStorage (`src/store.tsx`). Prévu : Supabase, RevenueCat.
 - UI en français.
