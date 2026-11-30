@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useContext, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { PagerContext } from '../store';
 
 /** Minimal slider (no native dependency). */
 export function Slider({
@@ -18,8 +19,11 @@ export function Slider({
   onDone?: (v: number) => void;
 }) {
   const [w, setW] = useState(1);
-  const live = useRef({ value, w, min, max, onChange, onDone });
-  live.current = { value, w, min, max, onChange, onDone };
+  // The pages scroll natively: the horizontal swipe must be locked as soon as a finger is on the
+  // slider, otherwise dragging the knob drags the whole app sideways.
+  const { setSwipeEnabled } = useContext(PagerContext);
+  const live = useRef({ value, w, min, max, onChange, onDone, setSwipeEnabled });
+  live.current = { value, w, min, max, onChange, onDone, setSwipeEnabled };
   const start = useRef(0);
   const last = useRef(value);
 
@@ -31,6 +35,7 @@ export function Slider({
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (e) => {
           const l = live.current;
+          l.setSwipeEnabled(false);
           // Jump to where the finger landed, then follow it.
           const v = l.min + (e.nativeEvent.locationX / l.w) * (l.max - l.min);
           start.current = Math.min(l.max, Math.max(l.min, v));
@@ -46,7 +51,11 @@ export function Slider({
           last.current = v;
           l.onChange(v);
         },
-        onPanResponderRelease: () => live.current.onDone?.(last.current),
+        onPanResponderRelease: () => {
+          live.current.setSwipeEnabled(true);
+          live.current.onDone?.(last.current);
+        },
+        onPanResponderTerminate: () => live.current.setSwipeEnabled(true),
       }),
     []
   );
@@ -58,6 +67,9 @@ export function Slider({
       <View
         style={styles.hit}
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
+        onTouchStart={() => setSwipeEnabled(false)}
+        onTouchEnd={() => setSwipeEnabled(true)}
+        onTouchCancel={() => setSwipeEnabled(true)}
         {...responder.panHandlers}
       >
         <View style={styles.track} pointerEvents="none">
