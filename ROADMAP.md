@@ -188,7 +188,7 @@ src/
 ## 8. Qualité et outillage
 
 - [ ] Branche `main` par défaut (aujourd'hui c'est `prototype-v1`)
-- [ ] ESLint + Prettier
+- [x] ESLint + Prettier
 - [ ] Tests unitaires du moteur (projection, murs, homographie) : c'est là que les bugs seraient invisibles
 - [ ] Tests de parcours (Maestro) : créer un compte, coller une image, publier
 - [ ] GitHub Actions : typecheck + lint + tests + build web à chaque PR
@@ -212,7 +212,8 @@ Durées indicatives à quelques heures par semaine avec Claude.
 
 ### Phase 0 — Consolider le prototype · ~1–2 semaines
 - [ ] Tester sur iPhone : gestes, perspective des affiches, inclinaison, fluidité → liste des bugs
-- [ ] `main` comme branche par défaut, ESLint/Prettier, CI de base
+- [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
+- [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur
 - [ ] Passage à Expo Router
 - [ ] Décisions ouvertes (section 11)
