@@ -1,4 +1,5 @@
 // Placeholder content until there is a backend. Images come from picsum.photos.
+import { clampOnWall, wallHit } from '../scene';
 import { Brain, Format, Item, Person } from '../types';
 
 const SIZES: Record<Format, [number, number]> = {
@@ -8,19 +9,22 @@ const SIZES: Record<Format, [number, number]> = {
 };
 
 let n = 0;
-/** Place an image by angle (degrees, 0 = straight ahead, + = to the right), distance and height. */
+const ROOM: Brain = { size: 'M', items: [] };
+
+/** Place an image on the wall you see at a given angle (degrees, 0 = straight ahead, + = to the right). */
 const item = (
   seed: string,
   format: Format,
   angleDeg: number,
-  dist: number,
+  _dist: number,
   height: number,
   size: number,
   shape: Item['shape'] = 'rounded',
 ): Item => {
   const [w, h] = SIZES[format];
   const a = (angleDeg * Math.PI) / 180;
-  return {
+  const { wall, u } = wallHit(ROOM, a);
+  return clampOnWall(ROOM, {
     id: `i${n++}`,
     uri: `https://picsum.photos/seed/${seed}/${w}/${h}`,
     imgW: w,
@@ -30,9 +34,11 @@ const item = (
     scale: 1,
     x: 0,
     y: 0,
-    pos: [Math.sin(a) * dist, height, -Math.cos(a) * dist],
-    size,
-  };
+    wall,
+    u,
+    v: height,
+    size: size * 1.5, // posters read better a bit bigger on walls a few meters away
+  });
 };
 
 /** A fresh brain is an empty white room, waiting for you. */

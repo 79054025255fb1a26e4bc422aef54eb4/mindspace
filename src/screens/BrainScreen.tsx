@@ -5,10 +5,10 @@ import { BrainView } from '../components/BrainView';
 import { Glass, GlassButton, PrimaryButton, tap } from '../components/Glass';
 import { ImageEditor } from '../components/ImageEditor';
 import { Slider } from '../components/Slider';
-import { CameraTarget, clamp, EYE, fromPolar, maxDist, newTarget, polar } from '../scene';
+import { CameraTarget, clamp, clampOnWall, EYE, newTarget, wallHit } from '../scene';
 import { PagerContext, uid, useBrain } from '../store';
 import { accent, colors, label } from '../theme';
-import { Format, Item, roomSizes } from '../types';
+import { Format, Item, roomDims, roomSizes } from '../types';
 
 const BRAIN_PAGE = 2;
 const formatFor = (w: number, h: number): Format => (w / h > 1.2 ? 'landscape' : w / h < 0.85 ? 'portrait' : 'square');
@@ -50,12 +50,14 @@ export function BrainScreen() {
     const a = res.assets[0];
     const imgW = a.width || 1000;
     const imgH = a.height || 1000;
-    // New images appear right in front of where you are looking.
+    // New images go on the wall right in front of where you are looking.
     const t = cam.current;
-    const dist = Math.min(3, maxDist(brain, t.yaw));
+    const { wall, u } = wallHit(brain, t.yaw);
+    const { w: rw, d: rd } = roomDims[brain.size];
+    const toWall = Math.min(rw, rd) / 2;
     setEditing({
       isNew: true,
-      item: {
+      item: clampOnWall(brain, {
         id: uid(),
         uri: a.uri,
         imgW,
@@ -65,9 +67,11 @@ export function BrainScreen() {
         scale: 1,
         x: 0,
         y: 0,
-        pos: fromPolar(t.yaw, dist, clamp(EYE + Math.tan(t.pitch) * dist, 0.7, 3)),
-        size: 1.2,
-      },
+        wall,
+        u,
+        v: clamp(EYE + Math.tan(t.pitch) * toWall, 0.8, 3),
+        size: 1.3,
+      }),
     });
   };
 
@@ -81,8 +85,6 @@ export function BrainScreen() {
       setTimeout(() => setCopied(false), 1600);
     } else Share.share({ message });
   };
-
-  const sp = selected ? polar(selected.pos) : null;
 
   return (
     <View style={styles.screen}>
@@ -128,22 +130,15 @@ export function BrainScreen() {
       </Animated.View>
 
       <View style={styles.bottom} pointerEvents="box-none">
-        {selected && sp ? (
+        {selected ? (
           <Glass style={styles.card}>
             <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
-            <Text style={styles.hint}>Glisse-la pour la faire tourner autour de toi</Text>
-            <Slider
-              label="Distance"
-              value={sp.dist}
-              min={1.2}
-              max={maxDist(brain, sp.az)}
-              onChange={(d) => updateItem({ ...selected, pos: fromPolar(sp.az, d, selected.pos[1]) })}
-            />
+            <Text style={styles.hint}>Glisse-la le long des murs, elle passe même les coins</Text>
             <Slider
               label="Taille"
               value={selected.size}
               min={0.3}
-              max={3}
+              max={roomDims[brain.size].h - 0.2}
               onChange={(s) => updateItem({ ...selected, size: s })}
             />
             <View style={styles.row}>
@@ -162,9 +157,9 @@ export function BrainScreen() {
         ) : empty ? (
           <Glass style={[styles.card, { alignItems: 'center', paddingVertical: 22 }]}>
             <Text style={label}>Cerveau · 0 image</Text>
-            <Text style={styles.emptyTitle}>Une salle blanche, rien que pour toi</Text>
+            <Text style={styles.emptyTitle}>Une salle blanche, toute à toi</Text>
             <Text style={styles.emptyText}>
-              Pose ta première image, elle flottera devant toi.{'\n'}Tourne-toi : la pièce fait tout le tour.
+              Colle ta première image au mur, juste devant toi.{'\n'}Tourne-toi : la pièce fait tout le tour.
             </Text>
             <PrimaryButton big label="+ Ajouter une image" onPress={addImage} style={{ marginTop: 14 }} />
           </Glass>

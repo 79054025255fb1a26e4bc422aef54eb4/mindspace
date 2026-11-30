@@ -7,19 +7,19 @@ App mobile d'inspiration visuelle. Slogan : **« viens dans ma tête »**. On co
 
 **Vibe : un MySpace moderne tel qu'on l'imaginait dans les années 2000 — rétro-futuriste — mais avec la finition d'Apple : futuriste, logique, pertinent, clean, facile à prendre en main.** Frutiger Aero / Y2K = une *inspiration d'ambiance*, **pas des visuels littéraux** (pas de ciel, bulles, herbe, aqua saturé).
 
-Vocabulaire : le **cerveau** = une **salle blanche** dans laquelle on se tient au centre et qu'on regarde **à 360°**, rendue en **2.5D** (pas de moteur 3D, choix assumé). Les images flottent dedans à différentes distances.
+Vocabulaire : le **cerveau** = une **salle blanche très lumineuse, presque le paradis**, dans laquelle on se tient au centre et qu'on regarde **à 360°**, rendue en **2.5D** (pas de moteur 3D, choix assumé). Les images sont **collées aux murs comme des affiches** : fixes dans l'espace, en vraie perspective.
 
 Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture sur l'écran du milieu :
 - **Gauche — Le monde** : globe qu'on fait tourner, points = cerveaux des gens. Toucher un point zoome et ouvre son cerveau. Les gens choisissent un point qu'ils aiment dans une zone autour d'eux : **jamais de position exacte**, ne jamais stocker la vraie géoloc côté serveur.
 - **Centre — Accueil** : feed vertical (comme Insta) qui montre **uniquement les cerveaux des autres**, chacun comme un post carré avec juste le pseudo et la localisation en haut. Dans le carré on regarde autour de soi à 360° (comme une photo 360° Facebook), au doigt ou en penchant le téléphone. Plus tard : un switch tout en haut pour passer de « cerveaux » à « images » ou « images découpées ».
 - **Droite — Mon cerveau** : sa propre salle blanche.
   - Caméra : tour complet à 360°, un peu vers le haut/bas, élan quand on lance, pincer pour avancer (sans traverser les murs), inclinaison du téléphone = petit déplacement (parallaxe).
-  - Salle : murs blancs légèrement nuancés, grille fine au sol, panneau lumineux au plafond, fine bande LED en bas des murs (seule touche de couleur).
+  - Salle : blanc presque pur, à peine nuancé selon les faces, halo de lumière sur toute la vue, panneau lumineux au plafond, fin liseré nacré en bas des murs.
   - Arrivée animée (« spawn ») : on arrive en regardant le plafond puis on se pose, message « Connexion établie · Bienvenue dans ton cerveau ».
   - Cerveau vide = la salle + une carte d'accueil pour ajouter sa première image.
-  - Images : placées devant soi, à faire tourner autour de soi, curseurs distance (limitée par les murs) et taille, recadrage et découpe (droit/arrondi/rond/arche).
+  - Images : collées sur le mur en face de soi, on les fait glisser le long des murs (elles passent les coins) et monter/descendre, curseur taille, recadrage et découpe (droit/arrondi/rond/arche). Toujours gardées entièrement sur leur mur.
   - Taille de la salle : petite / moyenne / grande. **Pas de choix de couleur** (retiré à la demande).
-  - Ludique : images qui flottent doucement, apparition avec rebond, retours haptiques, boutons qui rebondissent.
+  - Ludique : apparition avec rebond, retours haptiques, boutons qui rebondissent, élan quand on tourne.
 
 UI (`src/components/Glass.tsx`) : panneaux et boutons en **verre** façon Apple (flou, reflet, liseré blanc), actions principales en **pilule noire brillante** (bouton d'appareil des années 2000, fini Apple). Petites étiquettes techniques en **monospace majuscules** (`label` dans `src/theme.ts`). Une seule couleur d'accent (`accent`, bleu électrique doux), utilisée avec parcimonie.
 
@@ -27,7 +27,7 @@ Monétisation prévue : freemium, abonnement pour les vidéos.
 
 ## Stack
 - Expo (SDK 58) + React Native + TypeScript, doit tourner dans **Expo Go** (pas de module natif hors Expo Go sans en parler d'abord).
-- Moteur 360° 2.5D maison dans `src/scene.ts` : caméra (yaw/pitch/dolly + inclinaison), projection, faces de la salle et lignes découpées contre le plan de la caméra (correct à tous les angles). Les images sont des cartes face caméra, triées de la plus lointaine à la plus proche.
+- Moteur 360° 2.5D maison dans `src/scene.ts` : caméra (yaw/pitch/dolly + inclinaison), projection, faces de la salle découpées contre le plan de la caméra (correct à tous les angles). Images sur les murs : un `Item` a `wall` + `u` (position le long du mur) + `v` (hauteur) ; on projette ses 4 coins et on déforme la vue de l'image avec une matrice de perspective (`quadMatrix`, homographie). Sur le web la matrice passe en `matrix3d`, sur iOS/Android en `matrix`.
 - Salle dessinée dans `src/components/RoomBackdrop.tsx` (react-native-svg), rendu + gestes dans `BrainView.tsx`.
 - Découpe des images : `src/cut.ts` (rayons des coins), partagée entre l'éditeur et la scène.
 - `expo-sensors` (inclinaison), `expo-blur` + `expo-linear-gradient` (verre), `expo-haptics` (vibrations). Seule la page visible est animée (`page` dans `PagerContext`).
@@ -39,3 +39,9 @@ Monétisation prévue : freemium, abonnement pour les vidéos.
 - Écrans dans `src/screens/`, composants dans `src/components/`, données factices dans `src/data/mock.ts`.
 - Avant de dire qu'une tâche est finie : `npx tsc --noEmit` et `npx expo export -p web` doivent passer.
 - Avancer par petites étapes, une fonctionnalité à la fois.
+
+## À faire plus tard : super optimisation
+- Sortir l'animation de la caméra du rendu React : Reanimated (worklets, valeurs partagées) ou Skia, pour ne plus re-rendre l'arbre à chaque frame.
+- Images : `expo-image` avec cache, miniatures basse résolution dans le feed, pleine résolution seulement en plein écran.
+- Feed : n'animer que le post centré, figer les autres en image fixe.
+- Mesurer sur un vrai iPhone (FPS, mémoire, batterie) avant/après.

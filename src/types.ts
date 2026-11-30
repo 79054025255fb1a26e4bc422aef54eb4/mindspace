@@ -3,7 +3,10 @@ export type Format = 'portrait' | 'square' | 'landscape';
 /** How the image is cut out. */
 export type CutShape = 'rect' | 'rounded' | 'round' | 'arch';
 
-/** One image floating in a brain. */
+/** The four walls, named as seen from the center (north = straight ahead when you arrive). */
+export type Wall = 'north' | 'east' | 'south' | 'west';
+
+/** One image stuck on a wall of a brain. */
 export type Item = {
   id: string;
   uri: string;
@@ -16,18 +19,19 @@ export type Item = {
   scale: number;
   x: number;
   y: number;
-  /**
-   * Position of the image center in meters. You stand in the middle of the room;
-   * y is up, -z is "straight ahead" when you arrive. Images always face you.
-   */
-  pos: [number, number, number];
+  /** Which wall it is stuck on. */
+  wall: Wall;
+  /** Horizontal position of the center along the wall, in meters from the wall's middle (+ = to the right when facing it). */
+  u: number;
+  /** Height of the center above the floor, in meters. */
+  v: number;
   /** Height of the image in meters. */
   size: number;
 };
 
 export type RoomSize = 'S' | 'M' | 'L';
 
-/** A brain = a white room you stand in and look around 360°, with your images floating in it. */
+/** A brain = a bright white room you stand in and look around 360°, with your images stuck on its walls. */
 export type Brain = {
   size: RoomSize;
   items: Item[];

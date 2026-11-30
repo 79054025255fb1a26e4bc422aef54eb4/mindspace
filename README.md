@@ -1,11 +1,11 @@
 # Mindspace — viens dans ma tête 🧠
 
-App d'inspiration visuelle : **un MySpace moderne, rétro-futuriste, avec la finition d'Apple**. Ton **cerveau** est une salle blanche que tu regardes à 360° autour de toi, où tes images flottent à différentes distances. Le feed montre les cerveaux des autres comme des posts, et un globe permet d'aller visiter ceux du monde entier.
+App d'inspiration visuelle : **un MySpace moderne, rétro-futuriste, avec la finition d'Apple**. Ton **cerveau** est une salle blanche, très lumineuse, que tu regardes à 360° autour de toi, avec tes images collées aux murs. Le feed montre les cerveaux des autres comme des posts, et un globe permet d'aller visiter ceux du monde entier.
 
 ```
    ⬅ LE MONDE          |       ACCUEIL         |   MON CERVEAU ➡
- globe qui tourne,     |  feed des cerveaux    |  ta salle blanche
- cerveaux des gens     |  des autres (posts)   |  à 360°, tes images
+ globe qui tourne,     |  feed des cerveaux    |  ta salle blanche à
+ cerveaux des gens     |  des autres (posts)   |  360°, images aux murs
 ```
 
 > Prototype : les gens sur le globe et dans le feed sont des données factices. Ton cerveau est sauvegardé sur ton téléphone.
@@ -42,8 +42,8 @@ Pour l'ouvrir dans le navigateur à la place : `npx expo start --web`.
 - **Mon cerveau** : ta salle blanche à 360°.
   - Arrivée animée, et une carte d'accueil quand ton cerveau est vide.
   - Glisse pour tourner (avec de l'élan), un peu vers le haut ou le bas, pince pour avancer, penche le téléphone pour la parallaxe.
-  - **+ Image** : choisis une photo, recadre-la et découpe-la (droit, arrondi, rond, arche), elle apparaît devant toi.
-  - Touche une image : glisse-la pour la faire tourner autour de toi, curseurs **Distance** et **Taille**, **Découper**, **Retirer**.
+  - **+ Image** : choisis une photo, recadre-la et découpe-la (droit, arrondi, rond, arche), elle se colle au mur devant toi.
+  - Touche une image : glisse-la le long des murs (elle passe les coins), curseur **Taille**, **Découper**, **Retirer**.
   - **Taille** de la salle : petite, moyenne, grande.
 - **Le monde** : globe qui tourne, touche un point → le globe vole jusqu'à la personne et montre son cerveau.
 

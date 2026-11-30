@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { defaultBrain } from './data/mock';
+import { clampOnWall, wallHit } from './scene';
 import { Brain, Item, RoomSize } from './types';
 
 // v3: brains are 360° rooms; positions are around the room center.
@@ -19,6 +20,20 @@ type BrainStore = {
 
 const Ctx = createContext<BrainStore | null>(null);
 
+/** Images used to float freely (`pos`); now they are stuck on walls. Move old ones to the wall behind them. */
+function migrate(b: Brain): Brain {
+  return {
+    ...b,
+    items: b.items.map((raw) => {
+      const it = raw as Item & { pos?: [number, number, number] };
+      if (it.wall || !it.pos) return it;
+      const { pos, ...rest } = it;
+      const { wall, u } = wallHit(b, Math.atan2(pos[0], -pos[2]));
+      return clampOnWall(b, { ...rest, wall, u, v: pos[1] });
+    }),
+  };
+}
+
 export function BrainProvider({ children }: { children: React.ReactNode }) {
   const [brain, setBrain] = useState<Brain>(defaultBrain);
   const [ready, setReady] = useState(false);
@@ -26,7 +41,7 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
   // Load once, then save on every change.
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((raw) => raw && setBrain({ ...defaultBrain, ...JSON.parse(raw) }))
+      .then((raw) => raw && setBrain(migrate({ ...defaultBrain, ...JSON.parse(raw) })))
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);
@@ -39,9 +54,11 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
     () => ({
       brain,
       ready,
-      setSize: (size) => setBrain((b) => ({ ...b, size })),
+      // Changing the room size keeps every image on its wall, nudged back inside if needed.
+      setSize: (size) => setBrain((b) => ({ size, items: b.items.map((i) => clampOnWall({ ...b, size }, i)) })),
       addItem: (item) => setBrain((b) => ({ ...b, items: [...b.items, item] })),
-      updateItem: (item) => setBrain((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? item : i)) })),
+      updateItem: (item) =>
+        setBrain((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? clampOnWall(b, item) : i)) })),
       removeItem: (id) => setBrain((b) => ({ ...b, items: b.items.filter((i) => i.id !== id) })),
     }),
     [brain, ready],

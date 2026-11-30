@@ -1,19 +1,22 @@
 import { DeviceMotion } from 'expo-sensors';
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { GestureResponderEvent, PanResponder, StyleSheet, View, ViewStyle } from 'react-native';
+import React, { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { GestureResponderEvent, PanResponder, Platform, StyleSheet, View, ViewStyle } from 'react-native';
 import {
   CameraTarget,
   cameraFor,
   clamp,
-  fromPolar,
-  maxDist,
+  clampOnWall,
+  inQuad,
+  itemAz,
+  itemCorners,
   newTarget,
   PITCH_MAX,
   PITCH_MIN,
-  polar,
   project,
+  quadMatrix,
   viewParams,
   walkLimit,
+  wallHit,
 } from '../scene';
 import { PagerContext } from '../store';
 import { Brain, formatRatio, Item } from '../types';
@@ -24,19 +27,21 @@ import { RoomBackdrop } from './RoomBackdrop';
 /**
  * - feed: drag sideways to look around 360°, tap = onPress, vertical drag scrolls the feed.
  * - view: drag to look around (and up/down a bit), pinch to walk forward.
- * - edit: same, plus tap selects an image and dragging a selected image moves it.
+ * - edit: same, plus tap selects an image and dragging a selected image slides it along the walls.
  */
 export type BrainViewMode = 'feed' | 'view' | 'edit';
+
+/** Images are laid out at this width, then warped onto the wall by a perspective matrix. */
+const BASE_W = 360;
 
 const touchDistance = (e: GestureResponderEvent) => {
   const [a, b] = e.nativeEvent.touches;
   return a && b ? Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY) : 0;
 };
-const hash = (s: string) => {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return (h % 1000) / 1000;
-};
+/** RN takes a 4x4 matrix as `matrix`; react-native-web only understands it as `matrix3d`. */
+const warp = (m: number[]) =>
+  (Platform.OS === 'web' ? { matrix3d: m } : { matrix: m }) as unknown as { matrix: number[] };
+
 const easeOutBack = (t: number) => 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2);
 
 type Props = {
@@ -53,9 +58,14 @@ type Props = {
   onSelect?: (id: string | null) => void;
   onMoveItem?: (item: Item) => void;
   onPress?: () => void;
-  /** Lets a parent drive or read the camera (zoom buttons, placing new images in front of you). */
+  /** Lets a parent drive or read the camera (zoom buttons, placing new images where you look). */
   camRef?: React.RefObject<CameraTarget>;
 };
+
+/** The image itself never changes while the camera moves, only its matrix does: memoized. */
+const Poster = memo(function Poster({ item, selected }: { item: Item; selected: boolean }) {
+  return <CutPreview item={item} width={BASE_W} outline={selected} gloss />;
+});
 
 export function BrainView({
   brain,
@@ -76,6 +86,8 @@ export function BrainView({
   const target = camRef ?? ownTarget;
   const tilt = useRef({ x: 0, y: 0 });
   const v = useMemo(() => viewParams(width, height), [width, height]);
+  const brainRef = useRef(brain);
+  brainRef.current = brain;
 
   // The eased camera (what we draw) and the clock, both advanced every frame.
   const eased = useRef<CameraTarget>(
@@ -83,13 +95,13 @@ export function BrainView({
   );
   const [frame, setFrame] = useState({ cam: cameraFor(eased.current, tilt.current, brain), t: 0 });
   const t0 = useRef(Date.now());
-  const brainRef = useRef(brain);
-  brainRef.current = brain;
   const grabbing = useRef(false);
+  const lastBorn = useRef(-10);
 
   useEffect(() => {
     if (!live) return;
     let id: number;
+    let last = { yaw: NaN, pitch: 0, dolly: 0, tx: 0, ty: 0 };
     const tick = () => {
       const tg = target.current!;
       // Fling momentum.
@@ -103,14 +115,22 @@ export function BrainView({
       e.yaw += (tg.yaw - e.yaw) * k;
       e.pitch += (tg.pitch - e.pitch) * k;
       e.dolly += (tg.dolly - e.dolly) * k;
-      setFrame({ cam: cameraFor(e, tilt.current, brainRef.current), t });
+      // Only re-render when something actually moved (or a pop-in is playing): saves battery.
+      const moved =
+        Number.isNaN(last.yaw) ||
+        Math.abs(e.yaw - last.yaw) + Math.abs(e.pitch - last.pitch) + Math.abs(e.dolly - last.dolly) > 0.00005 ||
+        Math.abs(tilt.current.x - last.tx) + Math.abs(tilt.current.y - last.ty) > 0.0005;
+      if (moved || t - lastBorn.current < 0.7) {
+        last = { yaw: e.yaw, pitch: e.pitch, dolly: e.dolly, tx: tilt.current.x, ty: tilt.current.y };
+        setFrame({ cam: cameraFor(e, tilt.current, brainRef.current), t });
+      }
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
   }, [live, target, spawn]);
 
-  // Tilt the phone = the camera shifts a little sideways/up: near things slide over far ones.
+  // Tilt the phone = the camera shifts a little sideways/up: you feel the depth of the room.
   useEffect(() => {
     if (!live) return;
     let sub: { remove: () => void } | null = null;
@@ -140,44 +160,47 @@ export function BrainView({
   // Pop-in animation for images added while this view is open.
   const seen = useRef<Map<string, number> | null>(null);
   if (!seen.current) seen.current = new Map(brain.items.map((i) => [i.id, -10]));
-  for (const it of brain.items) if (!seen.current.has(it.id)) seen.current.set(it.id, frame.t);
+  for (const it of brain.items)
+    if (!seen.current.has(it.id)) {
+      seen.current.set(it.id, frame.t);
+      lastBorn.current = frame.t;
+    }
 
   // While dragging an image we render a local copy and only save on release.
-  const [dragPos, setDragPos] = useState<{ id: string; pos: [number, number, number] } | null>(null);
+  const [dragged, setDragged] = useState<Item | null>(null);
 
   const { cam, t } = frame;
 
-  type Drawable = { kind: 'item'; item: Item; depth: number; left: number; top: number; w: number; h: number };
+  type Drawable = { item: Item; depth: number; quad: { x: number; y: number }[]; matrix: number[] };
 
   const drawables = useMemo(() => {
     const out: Drawable[] = [];
     for (const raw of brain.items) {
-      const it = dragPos && raw.id === dragPos.id ? { ...raw, pos: dragPos.pos } : raw;
-      const bob = 0.05 * Math.sin(t * 1.1 + hash(it.id) * 6.28);
-      const p = project(v, cam, it.pos[0], it.pos[1] + bob, it.pos[2]);
-      if (!p) continue;
+      const it = dragged && raw.id === dragged.id ? dragged : raw;
       const born = seen.current!.get(it.id) ?? -10;
       const grow = clamp((t - born) / 0.55, 0, 1);
       const s = grow >= 1 ? 1 : Math.max(0.01, easeOutBack(grow));
-      const h = it.size * p.k * s;
-      const w = h * formatRatio[it.format];
-      if (p.x + w < -50 || p.x - w > v.w + 50) continue;
-      out.push({ kind: 'item', item: it, depth: p.depth, left: p.x - w / 2, top: p.y - h / 2, w, h });
+      const pts = itemCorners(brain, it, s).map((c) => project(v, cam, c[0], c[1], c[2]));
+      if (pts.some((p) => !p)) continue; // behind you (or too close): skip
+      const quad = pts.map((p) => ({ x: p!.x, y: p!.y }));
+      const xs = quad.map((q) => q.x);
+      if (Math.max(...xs) < -20 || Math.min(...xs) > v.w + 20) continue;
+      const matrix = quadMatrix(quad, BASE_W, BASE_W / formatRatio[it.format]);
+      if (!matrix) continue;
+      const depth = pts.reduce((a, p) => a + p!.depth, 0) / 4;
+      out.push({ item: it, depth, quad, matrix });
     }
     return out.sort((a, b) => b.depth - a.depth); // far first
-  }, [brain.items, dragPos, v, cam, t]);
+  }, [brain, dragged, v, cam, t]);
 
-  const live2 = useRef({ brain, mode, selectedId, onSelect, onMoveItem, onPress, dragPos, drawables, cam, v, t });
-  live2.current = { brain, mode, selectedId, onSelect, onMoveItem, onPress, dragPos, drawables, cam, v, t };
-  const start = useRef({ yaw: 0, pitch: 0, dolly: 0, dist: 0, moved: false, item: null as Item | null, k: 1 });
+  const live2 = useRef({ brain, mode, selectedId, onSelect, onMoveItem, onPress, dragged, drawables, v });
+  live2.current = { brain, mode, selectedId, onSelect, onMoveItem, onPress, dragged, drawables, v };
+  const start = useRef({ yaw: 0, pitch: 0, dolly: 0, dist: 0, moved: false, item: null as Item | null, az: 0 });
 
-  /** Front-most thing under the finger. */
+  /** Front-most image under the finger. */
   const pick = (x: number, y: number) => {
     const ds = live2.current.drawables;
-    for (let i = ds.length - 1; i >= 0; i--) {
-      const d = ds[i];
-      if (x >= d.left && x <= d.left + d.w && y >= d.top && y <= d.top + d.h) return d;
-    }
+    for (let i = ds.length - 1; i >= 0; i--) if (inQuad(ds[i].quad, x, y)) return ds[i];
     return null;
   };
 
@@ -193,9 +216,8 @@ export function BrainView({
           grabbing.current = true;
           const tg = target.current!;
           tg.spin = 0;
-          const { brain: b, selectedId: sel, mode: m, drawables: ds } = live2.current;
+          const { brain: b, selectedId: sel, mode: m } = live2.current;
           const item = m === 'edit' && sel ? (b.items.find((i) => i.id === sel) ?? null) : null;
-          const d = item ? ds.find((x) => x.kind === 'item' && x.item.id === item.id) : null;
           start.current = {
             yaw: tg.yaw,
             pitch: tg.pitch,
@@ -203,29 +225,28 @@ export function BrainView({
             dist: touchDistance(e),
             moved: false,
             item,
-            k: d && d.kind === 'item' ? d.h / item!.size : 1,
+            az: item ? itemAz(b, item) : 0,
           };
         },
         onPanResponderMove: (e, g) => {
           const s = start.current;
           if (Math.abs(g.dx) + Math.abs(g.dy) > 6) s.moved = true;
-          const { mode: m, v: vv } = live2.current;
+          const { mode: m, v: vv, brain: b } = live2.current;
           const tg = target.current!;
           const dist = touchDistance(e);
           if (dist > 0 && m !== 'feed') {
             if (s.dist === 0) s.dist = dist;
-            const lim = walkLimit(live2.current.brain);
+            const lim = walkLimit(b);
             tg.dolly = clamp(s.dolly + (dist - s.dist) * 0.012, -lim, lim);
             return;
           }
           if (s.item) {
-            // Slide the image around you (same distance) and up/down.
+            // Slide the poster along the walls (it can turn corners) and up/down.
             const it = s.item;
-            const { az, dist: r } = polar(it.pos);
-            const naz = az + g.dx / s.k / Math.max(0.5, r);
-            const room = live2.current.brain;
-            const ny = clamp(it.pos[1] - g.dy / s.k, it.size / 2, 4.2);
-            setDragPos({ id: it.id, pos: fromPolar(naz, Math.min(r, maxDist(room, naz)), ny) });
+            const az = s.az + g.dx / vv.f;
+            const { wall, u } = wallHit(b, az);
+            const k = vv.f / 5; // ~pixels per meter on a wall a few meters away
+            setDragged(clampOnWall(b, { ...it, wall, u, v: it.v - g.dy / k }));
             return;
           }
           // Content follows the finger.
@@ -237,10 +258,9 @@ export function BrainView({
           grabbing.current = false;
           const s = start.current;
           const l = live2.current;
-          if (s.item && l.dragPos) {
-            const it = l.brain.items.find((i) => i.id === l.dragPos!.id);
-            if (it) l.onMoveItem?.({ ...it, pos: l.dragPos.pos });
-            setDragPos(null);
+          if (s.item && l.dragged) {
+            l.onMoveItem?.(l.dragged);
+            setDragged(null);
             return;
           }
           if (s.moved) {
@@ -261,7 +281,7 @@ export function BrainView({
         onPanResponderTerminate: () => {
           setSwipeEnabled(true);
           grabbing.current = false;
-          setDragPos(null);
+          setDragged(null);
         },
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -269,11 +289,18 @@ export function BrainView({
   );
 
   return (
-    <View style={[{ width, height, overflow: 'hidden', backgroundColor: '#F2F2F0' }, style]} {...responder.panHandlers}>
+    <View style={[{ width, height, overflow: 'hidden', backgroundColor: '#FFFFFF' }, style]} {...responder.panHandlers}>
       <RoomBackdrop v={v} cam={cam} brain={brain} />
       {drawables.map((d) => (
-        <View key={d.item.id} pointerEvents="none" style={[styles.abs, { left: d.left, top: d.top }]}>
-          <CutPreview item={d.item} width={d.w} outline={d.item.id === selectedId} gloss />
+        <View
+          key={d.item.id}
+          pointerEvents="none"
+          style={[
+            styles.poster,
+            { width: BASE_W, height: BASE_W / formatRatio[d.item.format], transform: [warp(d.matrix)] },
+          ]}
+        >
+          <Poster item={d.item} selected={d.item.id === selectedId} />
         </View>
       ))}
     </View>
@@ -281,5 +308,5 @@ export function BrainView({
 }
 
 const styles = StyleSheet.create({
-  abs: { position: 'absolute' },
+  poster: { position: 'absolute', left: 0, top: 0, transformOrigin: [0, 0, 0] },
 });

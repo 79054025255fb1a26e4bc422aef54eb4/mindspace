@@ -3,13 +3,14 @@
  *
  * You stand in the middle of a white room. The camera turns all the way around
  * (yaw), looks a bit up/down (pitch), walks forward/back (dolly) and shifts with
- * the phone's tilt. Images are flat cards that always face you, so placing them
- * only needs a perspective divide. The room's faces and floor grid are projected
- * and clipped against the camera plane, so it stays correct at any angle.
+ * the phone's tilt. The room's faces are projected and clipped against the camera
+ * plane, so it stays correct at any angle. Images are stuck flat on the walls: we
+ * project their 4 corners and warp the image view with a perspective matrix
+ * (homography), so they behave exactly like posters on a wall.
  *
  * Units are meters. y is up; at yaw 0 you look towards -z. The room is centered on you.
  */
-import { Brain, roomDims } from './types';
+import { Brain, formatRatio, Item, roomDims, Wall } from './types';
 
 export const EYE = 1.6;
 export const NEAR = 0.15;
@@ -150,14 +151,113 @@ export function roomFaces(brain: Brain) {
 
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-/** Angle + distance of a point around the room center, and back. */
-export const polar = (p: V3) => ({ az: Math.atan2(p[0], -p[2]), dist: Math.hypot(p[0], p[2]) });
-export const fromPolar = (az: number, dist: number, y: number): V3 => [Math.sin(az) * dist, y, -Math.cos(az) * dist];
+// ---------- Images on walls ----------
 
-/** Farthest an image can be from the center in a given direction without going through a wall. */
-export function maxDist(brain: Brain, az: number) {
+/** Middle of a wall at floor level, its "right" direction (when facing it) and half its length. */
+export function wallBasis(brain: Brain, wall: Wall) {
   const { w, d } = roomDims[brain.size];
-  const sx = Math.abs(Math.sin(az)) || 1e-6;
-  const sz = Math.abs(Math.cos(az)) || 1e-6;
-  return Math.min((w / 2 - 0.15) / sx, (d / 2 - 0.15) / sz);
+  switch (wall) {
+    case 'north':
+      return { origin: [0, 0, -d / 2] as V3, right: [1, 0, 0] as V3, normal: [0, 0, 1] as V3, half: w / 2 };
+    case 'east':
+      return { origin: [w / 2, 0, 0] as V3, right: [0, 0, 1] as V3, normal: [-1, 0, 0] as V3, half: d / 2 };
+    case 'south':
+      return { origin: [0, 0, d / 2] as V3, right: [-1, 0, 0] as V3, normal: [0, 0, -1] as V3, half: w / 2 };
+    case 'west':
+      return { origin: [-w / 2, 0, 0] as V3, right: [0, 0, -1] as V3, normal: [1, 0, 0] as V3, half: d / 2 };
+  }
+}
+
+/** Which wall you see when looking from the center towards azimuth `az`, and where on it. */
+export function wallHit(brain: Brain, az: number): { wall: Wall; u: number } {
+  const { w, d } = roomDims[brain.size];
+  const dx = Math.sin(az);
+  const dz = -Math.cos(az);
+  const tx = Math.abs(dx) > 1e-6 ? w / 2 / Math.abs(dx) : Infinity;
+  const tz = Math.abs(dz) > 1e-6 ? d / 2 / Math.abs(dz) : Infinity;
+  const t = Math.min(tx, tz);
+  const p: V3 = [dx * t, 0, dz * t];
+  const wall: Wall = tx < tz ? (dx > 0 ? 'east' : 'west') : dz < 0 ? 'north' : 'south';
+  const b = wallBasis(brain, wall);
+  return { wall, u: (p[0] - b.origin[0]) * b.right[0] + (p[2] - b.origin[2]) * b.right[2] };
+}
+
+/** Keep an image fully on its wall and between floor and ceiling. */
+export function clampOnWall(brain: Brain, item: Item): Item {
+  const { h } = roomDims[brain.size];
+  const half = wallBasis(brain, item.wall).half;
+  const size = clamp(item.size, 0.25, h - 0.2);
+  const hw = (size * formatRatio[item.format]) / 2;
+  return {
+    ...item,
+    size,
+    u: clamp(item.u, -half + hw + 0.05, half - hw - 0.05),
+    v: clamp(item.v, size / 2 + 0.05, h - size / 2 - 0.05),
+  };
+}
+
+/** World position of the image center (a hair off the wall so it sits on top of it). */
+export function itemCenter(brain: Brain, item: Item): V3 {
+  const b = wallBasis(brain, item.wall);
+  return [
+    b.origin[0] + b.right[0] * item.u + b.normal[0] * 0.01,
+    item.v,
+    b.origin[2] + b.right[2] * item.u + b.normal[2] * 0.01,
+  ];
+}
+
+/** Azimuth of an image seen from the room center (used to slide it along the walls). */
+export function itemAz(brain: Brain, item: Item) {
+  const c = itemCenter(brain, item);
+  return Math.atan2(c[0], -c[2]);
+}
+
+/** The image's 4 corners in world space: top-left, top-right, bottom-right, bottom-left. */
+export function itemCorners(brain: Brain, item: Item, grow = 1): V3[] {
+  const b = wallBasis(brain, item.wall);
+  const c = itemCenter(brain, item);
+  const hh = (item.size * grow) / 2;
+  const hw = hh * formatRatio[item.format];
+  const at = (sx: number, sy: number): V3 => [c[0] + b.right[0] * hw * sx, c[1] + hh * sy, c[2] + b.right[2] * hw * sx];
+  return [at(-1, 1), at(1, 1), at(1, -1), at(-1, -1)];
+}
+
+/**
+ * 4x4 matrix (CSS matrix3d / RN `matrix` order) that maps a bw×bh view, with
+ * transform-origin at its top-left, onto the screen quad q (TL, TR, BR, BL).
+ * Classic square-to-quad homography (Heckbert), lifted into 3D.
+ */
+export function quadMatrix(q: { x: number; y: number }[], bw: number, bh: number): number[] | null {
+  const [p0, p1, p2, p3] = q;
+  const dx1 = p1.x - p2.x;
+  const dx2 = p3.x - p2.x;
+  const dy1 = p1.y - p2.y;
+  const dy2 = p3.y - p2.y;
+  const sx = p0.x - p1.x + p2.x - p3.x;
+  const sy = p0.y - p1.y + p2.y - p3.y;
+  const den = dx1 * dy2 - dx2 * dy1;
+  if (Math.abs(den) < 1e-9) return null;
+  const g = (sx * dy2 - dx2 * sy) / den;
+  const h = (dx1 * sy - sx * dy1) / den;
+  const a = p1.x - p0.x + g * p1.x;
+  const b = p3.x - p0.x + h * p3.x;
+  const d = p1.y - p0.y + g * p1.y;
+  const e = p3.y - p0.y + h * p3.y;
+  // Scale from a unit square to the bw×bh view.
+  return [a / bw, d / bw, 0, g / bw, b / bh, e / bh, 0, h / bh, 0, 0, 1, 0, p0.x, p0.y, 0, 1];
+}
+
+/** Is a screen point inside a convex quad? */
+export function inQuad(q: { x: number; y: number }[], x: number, y: number) {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i];
+    const b = q[(i + 1) % 4];
+    const cross = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+    if (cross !== 0) {
+      if (sign === 0) sign = Math.sign(cross);
+      else if (Math.sign(cross) !== sign) return false;
+    }
+  }
+  return true;
 }
