@@ -120,7 +120,9 @@ export function GlobeCanvas({
               ty="clamp"
               fit="fill"
               rect={{ x: 0, y: 0, width: TEX_W, height: TEX_H }}
-              sampling={{ filter: FilterMode.Linear, mipmap: MipmapMode.Linear }}
+              // No mipmaps: at the globe's sizes the texture is never shrunk much, and building
+              // mipmaps for a 4096 px texture can cost a lot on some GPUs.
+              sampling={{ filter: FilterMode.Linear, mipmap: MipmapMode.None }}
             />
           </Shader>
         </Fill>

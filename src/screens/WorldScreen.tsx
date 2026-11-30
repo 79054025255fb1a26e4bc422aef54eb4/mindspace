@@ -83,14 +83,42 @@ export function WorldScreen() {
   }));
 
   // Slow idle spin, only while the page is visible and nobody is selected.
-  const idle = useFrameCallback((f) => {
-    if (touching.value || coasting.value || flying.value) return;
+  /**
+   * Where the fingers want the globe. Touch events come faster than the screen refreshes
+   * (up to 120 per second, more with two fingers): applying each one redrew the globe several
+   * times per frame, the UI thread fell behind and only caught up after the fingers left.
+   * Gestures only write here; the frame loop below applies it once per frame.
+   */
+  const goal = useSharedValue({ lon: 10, lat: 35, zoom: 1, dirty: false });
+
+  /** Nobody selected: the globe may spin by itself (declared before the loop that reads it). */
+  const idleOff = useSharedValue(false);
+  // The one loop, once per frame, only while the page is visible.
+  const frame = useFrameCallback((f) => {
+    const g = goal.value;
+    if (g.dirty) {
+      lon0.value = g.lon;
+      lat0.value = g.lat;
+      zoom.value = g.zoom;
+      goal.value = { ...g, dirty: false };
+      return;
+    }
+    // Slow idle spin, unless someone is selected or something else moves the globe.
+    if (touching.value || coasting.value || flying.value || idleOff.value) return;
     lon0.value -= ((f.timeSincePreviousFrame ?? 16) * IDLE) / zoom.value;
   }, false);
   useEffect(() => {
-    idle.setActive(visible && !selected);
+    idleOff.value = !!selected;
+  }, [selected, idleOff]);
+  useEffect(() => {
+    frame.setActive(visible);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, selected]);
+  }, [visible]);
+  /** Records what the fingers want; drawn at the next frame. */
+  const want = (lon: number, lat: number, z: number) => {
+    'worklet';
+    goal.value = { lon, lat, zoom: z, dirty: true };
+  };
 
   // ---------- Gestures (UI thread) ----------
   const pan = usePanGesture({
@@ -107,11 +135,22 @@ export function WorldScreen() {
     onUpdate: (e) => {
       // The ground follows the finger: degrees per point at the current scale.
       const k = 57.3 / (baseR * zoom.value);
-      lon0.value = start.value.lon - e.translationX * k;
-      lat0.value = clamp(start.value.lat + e.translationY * k, -85, 85);
+      const g = goal.value;
+      want(
+        start.value.lon - e.translationX * k,
+        clamp(start.value.lat + e.translationY * k, -85, 85),
+        g.dirty ? g.zoom : zoom.value
+      );
     },
     onDeactivate: (e) => {
-      // Keep turning with the speed of the throw, then slow down.
+      // Keep turning with the speed of the throw, then slow down (from where the finger was).
+      const g = goal.value;
+      if (g.dirty) {
+        lon0.value = g.lon;
+        lat0.value = g.lat;
+        zoom.value = g.zoom;
+        goal.value = { ...g, dirty: false };
+      }
       const k = 57.3 / (baseR * zoom.value);
       if (Math.abs(e.velocityX) + Math.abs(e.velocityY) < 200) return;
       coasting.value = true;
@@ -136,7 +175,12 @@ export function WorldScreen() {
       start.value = { lon: lon0.value, lat: lat0.value, zoom: zoom.value };
     },
     onUpdate: (e) => {
-      zoom.value = clamp(start.value.zoom * e.scale, ZOOM_MIN, ZOOM_MAX);
+      const g = goal.value;
+      want(
+        g.dirty ? g.lon : lon0.value,
+        g.dirty ? g.lat : lat0.value,
+        clamp(start.value.zoom * e.scale, ZOOM_MIN, ZOOM_MAX)
+      );
     },
     onFinalize: () => {
       touching.value = false;
