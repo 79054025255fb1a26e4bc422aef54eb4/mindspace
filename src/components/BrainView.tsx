@@ -27,9 +27,9 @@ import {
   wallHit,
 } from '../scene';
 import { PagerContext } from '../store';
-import { Brain, formatRatio, Item } from '../types';
+import { Brain, Item, itemRatio } from '../types';
 import { tap } from './Glass';
-import { CutPreview } from './ImageEditor';
+import { PosterImage } from './Poster';
 import { prefetchImages } from '../images';
 import { RoomBackdrop } from './RoomBackdrop';
 
@@ -76,7 +76,7 @@ type Props = {
 
 /** The image itself never changes while the camera moves, only its matrix does: memoized. */
 const Poster = memo(function Poster({ item, selected }: { item: Item; selected: boolean }) {
-  return <CutPreview item={item} width={BASE_W} outline={selected} gloss />;
+  return <PosterImage item={item} width={BASE_W} outline={selected} gloss />;
 });
 
 export function BrainView({
@@ -186,8 +186,11 @@ export function BrainView({
   if (!seen.current) seen.current = new Map(brain.items.map((i) => [i.id, -10]));
   for (const it of brain.items)
     if (!seen.current.has(it.id)) {
-      seen.current.set(it.id, frame.t);
-      lastBorn.current = frame.t;
+      // Real clock, not frame.t: the frame clock only advances when the camera moves, so a new
+      // image could stay a dot until you turned around (no tilt sensor on the web).
+      const now = (Date.now() - t0.current) / 1000;
+      seen.current.set(it.id, now);
+      lastBorn.current = now;
     }
 
   // While dragging an image we render a local copy and only save on release.
@@ -210,7 +213,7 @@ export function BrainView({
       const quad = pts.every((p) => p) ? pts.map((p) => ({ x: p!.x, y: p!.y })) : null;
       const xs = quad?.map((q) => q.x) ?? [];
       const onScreen = quad && !(Math.max(...xs) < -20 || Math.min(...xs) > v.w + 20);
-      const matrix = onScreen ? quadMatrix(quad, BASE_W, BASE_W / formatRatio[it.format]) : null;
+      const matrix = onScreen ? quadMatrix(quad, BASE_W, BASE_W / itemRatio(it)) : null;
       if (!quad || !matrix) {
         off.push(it); // behind you, too close or off to the side
         continue;
@@ -361,7 +364,7 @@ export function BrainView({
           pointerEvents="none"
           style={[
             styles.poster,
-            { width: BASE_W, height: BASE_W / formatRatio[item.format] },
+            { width: BASE_W, height: BASE_W / itemRatio(item) },
             matrix ? { transform: [warp(matrix)] } : styles.hidden,
           ]}
         >

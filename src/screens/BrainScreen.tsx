@@ -15,14 +15,11 @@ import { Slider } from '../components/Slider';
 import { CameraTarget, clamp, clampOnWall, EYE, newTarget, wallHit } from '../scene';
 import { PagerContext, uid, useBrain } from '../store';
 import { accent, colors, label } from '../theme';
-import { Format, Item, roomDims, roomSizes } from '../types';
+import { FULL_CROP, Item, roomDims, roomSizes } from '../types';
 import { ImageTray } from '../components/ImageTray';
 import { Picked } from '../photos';
 
 const BRAIN_PAGE = 2;
-const formatFor = (w: number, h: number): Format =>
-  w / h > 1.2 ? 'landscape' : w / h < 0.85 ? 'portrait' : 'square';
-
 /** Right screen: your own brain, a white room you stand in and look around 360°. */
 export function BrainScreen() {
   const { width, height } = useWindowDimensions();
@@ -74,11 +71,7 @@ export function BrainScreen() {
         imgW,
         imgH,
         credit: a.credit,
-        format: formatFor(imgW, imgH),
-        shape: 'rounded',
-        scale: 1,
-        x: 0,
-        y: 0,
+        crop: FULL_CROP,
         wall,
         u,
         v: clamp(EYE + Math.tan(t.pitch) * toWall, 0.8, 3),
@@ -160,7 +153,7 @@ export function BrainScreen() {
             />
             <View style={styles.row}>
               <GlassButton
-                label="Découper"
+                label="Retoucher"
                 onPress={() => setEditing({ item: selected, isNew: false })}
               />
               <GlassButton

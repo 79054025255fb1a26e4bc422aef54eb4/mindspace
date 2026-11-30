@@ -1,6 +1,9 @@
 // Placeholder content until there is a backend. Images come from picsum.photos.
 import { clampOnWall, wallHit } from '../scene';
-import { Brain, Format, Item, Person } from '../types';
+import { Brain, FULL_CROP, Item, Person } from '../types';
+
+/** Only used to ask picsum for pictures of different shapes. */
+type Format = 'portrait' | 'square' | 'landscape';
 
 /** Sized for a poster on a wall (same ratios as before, ~45 % fewer pixels to download). */
 const SIZES: Record<Format, [number, number]> = {
@@ -19,8 +22,7 @@ const item = (
   angleDeg: number,
   _dist: number,
   height: number,
-  size: number,
-  shape: Item['shape'] = 'rounded'
+  size: number
 ): Item => {
   const [w, h] = SIZES[format];
   const a = (angleDeg * Math.PI) / 180;
@@ -30,11 +32,7 @@ const item = (
     uri: `https://picsum.photos/seed/${seed}/${w}/${h}`,
     imgW: w,
     imgH: h,
-    format,
-    shape,
-    scale: 1,
-    x: 0,
-    y: 0,
+    crop: FULL_CROP,
     wall,
     u,
     v: height,
@@ -45,37 +43,37 @@ const item = (
 /** A fresh brain is an empty white room, waiting for you. */
 export const defaultBrain: Brain = { size: 'M', items: [] };
 
-type Spot = [Format, number, number, number, number, Item['shape']];
+type Spot = [Format, number, number, number, number];
 
 /** A few layouts so the fake brains don't all look the same. */
 const layouts: Spot[][] = [
   [
-    ['portrait', -18, 4.5, 1.9, 1.6, 'rounded'],
-    ['square', 14, 3, 1.5, 0.9, 'round'],
-    ['landscape', 4, 5, 2.3, 2.0, 'rounded'],
-    ['portrait', 70, 5, 1.7, 1.4, 'arch'],
-    ['square', -95, 4, 1.4, 1.1, 'rounded'],
-    ['landscape', 180, 4.5, 2.0, 2.0, 'rect'],
+    ['portrait', -18, 4.5, 1.9, 1.6],
+    ['square', 14, 3, 1.5, 0.9],
+    ['landscape', 4, 5, 2.3, 2.0],
+    ['portrait', 70, 5, 1.7, 1.4],
+    ['square', -95, 4, 1.4, 1.1],
+    ['landscape', 180, 4.5, 2.0, 2.0],
   ],
   [
-    ['landscape', 0, 5, 2.3, 2.0, 'rounded'],
-    ['portrait', -30, 2.8, 1.4, 0.9, 'arch'],
-    ['square', 32, 4, 1.2, 0.8, 'round'],
-    ['portrait', 120, 5, 2.0, 1.8, 'rounded'],
-    ['square', -150, 5, 1.6, 1.2, 'round'],
+    ['landscape', 0, 5, 2.3, 2.0],
+    ['portrait', -30, 2.8, 1.4, 0.9],
+    ['square', 32, 4, 1.2, 0.8],
+    ['portrait', 120, 5, 2.0, 1.8],
+    ['square', -150, 5, 1.6, 1.2],
   ],
   [
-    ['square', -25, 3, 1.5, 0.8, 'rounded'],
-    ['square', 0, 5, 1.8, 1.2, 'rounded'],
-    ['square', 25, 5, 2.1, 1.5, 'rounded'],
-    ['portrait', 90, 4, 1.6, 1.3, 'arch'],
-    ['landscape', -90, 5, 2.0, 1.8, 'rounded'],
+    ['square', -25, 3, 1.5, 0.8],
+    ['square', 0, 5, 1.8, 1.2],
+    ['square', 25, 5, 2.1, 1.5],
+    ['portrait', 90, 4, 1.6, 1.3],
+    ['landscape', -90, 5, 2.0, 1.8],
   ],
 ];
 
 const brainOf = (key: string, layout: number): Brain => ({
   size: 'M',
-  items: layouts[layout].map(([f, ang, d, h, s, sh], i) => item(`${key}${i}`, f, ang, d, h, s, sh)),
+  items: layouts[layout].map(([f, ang, d, h, s], i) => item(`${key}${i}`, f, ang, d, h, s)),
 });
 
 type Social = Pick<Person, 'caption' | 'likes' | 'hoursAgo' | 'commentSetting'> & {

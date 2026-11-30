@@ -10,7 +10,7 @@
  *
  * Units are meters. y is up; at yaw 0 you look towards -z. The room is centered on you.
  */
-import { Brain, formatRatio, Item, roomDims, Wall } from './types';
+import { Brain, Item, itemRatio, roomDims, Wall } from './types';
 
 export const EYE = 1.6;
 export const NEAR = 0.15;
@@ -239,8 +239,10 @@ export function wallHit(brain: Brain, az: number): { wall: Wall; u: number } {
 export function clampOnWall(brain: Brain, item: Item): Item {
   const { h } = roomDims[brain.size];
   const half = wallBasis(brain, item.wall).half;
-  const size = clamp(item.size, 0.25, h - 0.2);
-  const hw = (size * formatRatio[item.format]) / 2;
+  const ratio = itemRatio(item);
+  // Tall enough to see, never taller than the wall, never wider than it (free crops can be wide).
+  const size = clamp(item.size, 0.25, Math.min(h - 0.2, (2 * half - 0.1) / ratio));
+  const hw = (size * ratio) / 2;
   return {
     ...item,
     size,
@@ -270,7 +272,7 @@ export function itemCorners(brain: Brain, item: Item, grow = 1): V3[] {
   const b = wallBasis(brain, item.wall);
   const c = itemCenter(brain, item);
   const hh = (item.size * grow) / 2;
-  const hw = hh * formatRatio[item.format];
+  const hw = hh * itemRatio(item);
   const at = (sx: number, sy: number): V3 => [
     c[0] + b.right[0] * hw * sx,
     c[1] + hh * sy,

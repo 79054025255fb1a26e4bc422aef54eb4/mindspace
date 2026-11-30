@@ -219,7 +219,11 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Monde : carte plein écran façon Snap Map (bulles, noms au zoom, zoom jusqu'à la ville)
   - [x] Accueil : posts façon Insta (j'aime, commentaires, partage, enregistrer, description)
   - [x] Cerveau : accès aux photos au premier lancement, tiroir photos + recherche d'images
-  - [ ] Découpe plus précise : recadrage libre avec poignées + gomme pour effacer ce qu'on veut
+  - [x] Découpe plus précise : recadrage libre (4 encoches) + gomme (effacer / restaurer, annuler) ; formats et formes retirés
+  - [x] Tourner dans un post faisait changer d'onglet → swipe bloqué sauf au bord de l'écran
+  - [x] Arêtes des murs plus marquées
+  - [x] Recherche « ne répond pas » → pages de 20 (limite Openverse sans compte) + secours Wikimedia Commons
+  - [ ] Gomme : zoom à deux doigts pour les détails
 - [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur
