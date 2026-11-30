@@ -14,6 +14,7 @@ import { ImageEditor } from '../components/ImageEditor';
 import { Slider } from '../components/Slider';
 import { recenterCamera, resetCamera, useCamera } from '../camera';
 import { clamp, clampOnWall, EYE, wallHit } from '../scene';
+import { PagerShield } from '../components/PagerShield';
 import { PagerContext, uid, useBrain } from '../store';
 import { Palette, accent, label } from '../theme';
 import { useStyles } from '../ThemeContext';
@@ -146,55 +147,58 @@ export function BrainScreen() {
 
       <View style={styles.bottom} pointerEvents="box-none">
         {selected ? (
-          <Glass style={styles.card}>
-            <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
-            <Text style={styles.hint}>Glisse-la le long des murs, elle passe même les coins</Text>
-            <Slider
-              label="Taille"
-              value={selected.size}
-              min={0.3}
-              max={roomDims[brain.size].h - 0.2}
-              onChange={(s) => updateItem({ ...selected, size: s })}
-            />
-            {layers.above + layers.below > 0 && (
-              // Only shown when the image overlaps another one: one tap = one visible change.
+          // A slip of the finger on this panel must never change page.
+          <PagerShield style={styles.shield}>
+            <Glass style={styles.card}>
+              <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
+              <Text style={styles.hint}>Glisse-la le long des murs, elle passe même les coins</Text>
+              <Slider
+                label="Taille"
+                value={selected.size}
+                min={0.3}
+                max={roomDims[brain.size].h - 0.2}
+                onChange={(s) => updateItem({ ...selected, size: s })}
+              />
+              {layers.above + layers.below > 0 && (
+                // Only shown when the image overlaps another one: one tap = one visible change.
+                <View style={styles.row}>
+                  <GlassButton
+                    icon="arrow-up"
+                    label="Devant"
+                    disabled={layers.above === 0}
+                    onPress={() => {
+                      tap('select');
+                      moveLayer(selected.id, 'up');
+                    }}
+                  />
+                  <GlassButton
+                    icon="arrow-down"
+                    label="Derrière"
+                    disabled={layers.below === 0}
+                    onPress={() => {
+                      tap('select');
+                      moveLayer(selected.id, 'down');
+                    }}
+                  />
+                </View>
+              )}
               <View style={styles.row}>
                 <GlassButton
-                  icon="arrow-up"
-                  label="Devant"
-                  disabled={layers.above === 0}
-                  onPress={() => {
-                    tap('select');
-                    moveLayer(selected.id, 'up');
-                  }}
+                  label="Retoucher"
+                  onPress={() => setEditing({ item: selected, isNew: false })}
                 />
                 <GlassButton
-                  icon="arrow-down"
-                  label="Derrière"
-                  disabled={layers.below === 0}
+                  label="Retirer"
+                  danger
                   onPress={() => {
-                    tap('select');
-                    moveLayer(selected.id, 'down');
+                    removeItem(selected.id);
+                    setSelectedId(null);
                   }}
                 />
+                <PrimaryButton label="OK" onPress={() => setSelectedId(null)} />
               </View>
-            )}
-            <View style={styles.row}>
-              <GlassButton
-                label="Retoucher"
-                onPress={() => setEditing({ item: selected, isNew: false })}
-              />
-              <GlassButton
-                label="Retirer"
-                danger
-                onPress={() => {
-                  removeItem(selected.id);
-                  setSelectedId(null);
-                }}
-              />
-              <PrimaryButton label="OK" onPress={() => setSelectedId(null)} />
-            </View>
-          </Glass>
+            </Glass>
+          </PagerShield>
         ) : empty ? (
           <Glass style={[styles.card, { alignItems: 'center', paddingVertical: 22 }]}>
             <Text style={label}>Cerveau · 0 image</Text>
@@ -213,16 +217,18 @@ export function BrainScreen() {
         ) : (
           <View style={{ alignItems: 'center', gap: 10, alignSelf: 'stretch' }}>
             {panel === 'size' && (
-              <Glass radius={999} style={styles.sizeRow}>
-                {roomSizes.map((s) => (
-                  <GlassButton
-                    key={s.key}
-                    label={s.label}
-                    active={brain.size === s.key}
-                    onPress={() => setSize(s.key)}
-                  />
-                ))}
-              </Glass>
+              <PagerShield>
+                <Glass radius={999} style={styles.sizeRow}>
+                  {roomSizes.map((s) => (
+                    <GlassButton
+                      key={s.key}
+                      label={s.label}
+                      active={brain.size === s.key}
+                      onPress={() => setSize(s.key)}
+                    />
+                  ))}
+                </Glass>
+              </PagerShield>
             )}
             <View style={styles.row}>
               <PrimaryButton big label="+ Image" onPress={addImage} />
@@ -276,6 +282,7 @@ const makeStyles = (c: Palette) =>
     welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
     welcomeText: { fontSize: 17, fontWeight: '700', color: c.ink, letterSpacing: -0.3 },
     bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
+    shield: { alignSelf: 'stretch', alignItems: 'center' },
     card: {
       alignSelf: 'stretch',
       maxWidth: 520,
