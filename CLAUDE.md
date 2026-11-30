@@ -12,7 +12,7 @@ Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture s
 - **Centre — Accueil** : feed vertical (comme Insta) qui montre **uniquement les cerveaux des autres**, chacun présenté comme un post carré avec juste le pseudo et la localisation en haut. Dans le carré on fait glisser la caméra (doigt ou inclinaison du téléphone). Pas de bouton « Garder ». Plus tard : un switch tout en haut pour passer de « cerveaux » à « images » ou « images découpées ».
 - **Droite — Mon cerveau** : l'éditeur de sa propre pièce.
   - On ne bouge que la **caméra** : glissement horizontal, zoom (on avance dans la pièce), petit décalage quand on penche le téléphone (comme l'ancien fond d'écran iPhone). Pas de rotation, pas de déplacement vertical au doigt.
-  - On place des images en 3D pour faire des jeux de profondeur (glisser l'image, curseurs profondeur et taille).
+  - On place des images à différentes profondeurs pour faire des jeux de profondeur (glisser l'image, curseurs profondeur et taille).
   - On recadre et on découpe les images (formats portrait/carré/paysage, formes droit/arrondi/rond/arche), esthétique simple.
   - On choisit la couleur de la pièce et sa taille (petit/moyen/grand).
 
