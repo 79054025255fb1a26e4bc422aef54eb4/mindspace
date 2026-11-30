@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import Animated, { useAnimatedProps } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
-import { GRATICULE, LAND, shapePath } from '../globe';
+import { getLand, GRATICULE, shapePath } from '../globe';
 import type { GlobeCanvasProps } from './GlobeCanvas';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -22,6 +22,7 @@ export function GlobeCanvas({
   colors,
 }: GlobeCanvasProps) {
   const half = Math.hypot(Math.max(cx, width - cx), Math.max(cy, height - cy));
+  const LAND = useMemo(() => getLand(), []);
   const landProps = useAnimatedProps(() => {
     const z = zoom.value;
     const shape = z < 1.8 ? LAND.far : z < 4 ? LAND.mid : LAND.full;

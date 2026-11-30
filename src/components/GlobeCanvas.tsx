@@ -1,7 +1,22 @@
-import { Canvas, Circle, Path, RadialGradient, Skia, vec } from '@shopify/react-native-skia';
-import React from 'react';
+import {
+  Canvas,
+  Circle,
+  drawAsImage,
+  Fill,
+  FilterMode,
+  ImageShader,
+  MipmapMode,
+  Path,
+  RadialGradient,
+  Shader,
+  Skia,
+  SkImage,
+  vec,
+} from '@shopify/react-native-skia';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SharedValue, useDerivedValue } from 'react-native-reanimated';
-import { GlobeView, GRATICULE, LAND, shapePath } from '../globe';
+import { GlobeView } from '../globe';
+import { flatLandPath, GLOBE_SKSL, TEX_H, TEX_W } from '../globeShader';
 import { Palette } from '../theme';
 
 export type GlobeCanvasProps = {
@@ -15,10 +30,31 @@ export type GlobeCanvasProps = {
   colors: Palette;
 };
 
+const RAD = Math.PI / 180;
+
+/** '#RRGGBB' → [r, g, b, a] in 0..1 (shader colors). */
+const rgba = (hex: string): number[] => {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1];
+};
+
+/** The flat land texture: drawn once per app launch, shared by every mount. */
+let texture: Promise<SkImage | null> | null = null;
+const landTexture = () => {
+  if (!texture) {
+    const path = Skia.Path.MakeFromSVGString(flatLandPath());
+    texture = path
+      ? drawAsImage(<Path path={path} color="white" />, { width: TEX_W, height: TEX_H })
+      : Promise.resolve(null);
+  }
+  return texture;
+};
+
 /**
- * The globe drawn by Skia, on the GPU (like real map engines: vector shapes tessellated by the
- * graphics card), from paths built on the UI thread. The SVG version redrew the whole map with
- * the CPU every frame: this was what made the globe lag.
+ * The globe, drawn the way map engines draw theirs: one GPU program (Skia runtime shader) that,
+ * for each pixel of the disc, finds the point of the sphere it shows and reads a flat land
+ * texture drawn once. Turning and zooming only change a few numbers: no geometry is rebuilt on
+ * the CPU while the globe moves (that is what made the previous versions lag).
  */
 export function GlobeCanvas({
   view,
@@ -30,23 +66,34 @@ export function GlobeCanvas({
   cy,
   colors,
 }: GlobeCanvasProps) {
-  // Only what can be on screen is computed (from the globe's center to the farthest corner).
-  const half = Math.hypot(Math.max(cx, width - cx), Math.max(cy, height - cy));
+  const effect = useMemo(() => Skia.RuntimeEffect.Make(GLOBE_SKSL), []);
+  const [tex, setTex] = useState<SkImage | null>(null);
+  useEffect(() => {
+    let alive = true;
+    landTexture().then((img) => alive && setTex(img));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const ocean = useMemo(() => rgba(colors.ocean), [colors.ocean]);
+  const ground = useMemo(() => rgba(colors.land), [colors.land]);
+  const grid = useMemo(() => rgba(colors.graticule), [colors.graticule]);
+  const uniforms = useDerivedValue(() => {
+    const v = view.value;
+    return {
+      center: [cx, cy],
+      radius: v.r,
+      lon0: v.lon0 * RAD,
+      lat0: v.lat0 * RAD,
+      texSize: [TEX_W, TEX_H],
+      ocean,
+      ground,
+      grid,
+    };
+  });
   const r = useDerivedValue(() => baseR * zoom.value);
   const atmo = useDerivedValue(() => baseR * zoom.value * 1.075);
-  const land = useDerivedValue(() => {
-    const z = zoom.value;
-    // Far away, nobody sees the details (and they cost frames).
-    const shape = z < 1.8 ? LAND.far : z < 4 ? LAND.mid : LAND.full;
-    return (
-      Skia.Path.MakeFromSVGString(shapePath(view.value, shape, true, { half })) ?? Skia.Path.Make()
-    );
-  });
-  const grid = useDerivedValue(
-    () =>
-      Skia.Path.MakeFromSVGString(shapePath(view.value, GRATICULE, false, { half })) ??
-      Skia.Path.Make()
-  );
 
   return (
     <Canvas style={{ width, height }} pointerEvents="none">
@@ -64,10 +111,23 @@ export function GlobeCanvas({
           positions={[0, 0.9, 0.93, 1]}
         />
       </Circle>
-      <Circle cx={cx} cy={cy} r={r} color={colors.ocean} />
-      <Path path={grid} style="stroke" strokeWidth={0.6} color={colors.graticule} />
-      <Path path={land} fillType="evenOdd" color={colors.land} />
-      <Path path={land} style="stroke" strokeWidth={0.6} color={colors.landEdge} />
+      {effect && tex ? (
+        <Fill>
+          <Shader source={effect} uniforms={uniforms}>
+            <ImageShader
+              image={tex}
+              tx="repeat"
+              ty="clamp"
+              fit="fill"
+              rect={{ x: 0, y: 0, width: TEX_W, height: TEX_H }}
+              sampling={{ filter: FilterMode.Linear, mipmap: MipmapMode.Linear }}
+            />
+          </Shader>
+        </Fill>
+      ) : (
+        // While the texture is being drawn (a fraction of a second at launch): the bare ocean.
+        <Circle cx={cx} cy={cy} r={r} color={colors.ocean} />
+      )}
     </Canvas>
   );
 }

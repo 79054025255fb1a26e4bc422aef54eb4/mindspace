@@ -111,8 +111,13 @@ const landLevel = (tol: number) =>
       .filter(Boolean) as Ring[]
   );
 
-/** Coastlines: far (whole globe), mid, full detail (city zoom). */
-export const LAND = { far: landLevel(0.7), mid: landLevel(0.25), full: landLevel(0) };
+/**
+ * Coastlines: far (whole globe), mid, full detail (city zoom). Built on first use only: the
+ * phones draw the globe with a GPU shader (globeShader.ts) and never need them.
+ */
+let land_: { far: Shape; mid: Shape; full: Shape } | null = null;
+export const getLand = () =>
+  (land_ ??= { far: landLevel(0.7), mid: landLevel(0.25), full: landLevel(0) });
 
 /** Meridians every 20° and parallels every 20°, sampled every 5° (open lines). */
 export const GRATICULE: Shape = toShape([
