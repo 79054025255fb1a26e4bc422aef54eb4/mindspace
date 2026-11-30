@@ -27,6 +27,8 @@ export type Item = {
   v: number;
   /** Height of the image in meters. */
   size: number;
+  /** Author + license, for images found with the image search. */
+  credit?: string;
 };
 
 export type RoomSize = 'S' | 'M' | 'L';

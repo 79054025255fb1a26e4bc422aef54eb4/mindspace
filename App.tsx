@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Glass, tap } from './src/components/Glass';
+import { PhotoAccessIntro } from './src/components/PhotoAccessIntro';
 import { BrainScreen } from './src/screens/BrainScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
 import { WorldScreen } from './src/screens/WorldScreen';
@@ -110,6 +111,7 @@ export default function App() {
                 ))}
               </Glass>
             </View>
+            <PhotoAccessIntro />
           </View>
         </PagerContext.Provider>
       </SocialProvider>

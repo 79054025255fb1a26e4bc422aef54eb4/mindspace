@@ -214,6 +214,9 @@ export function ImageEditor({
           <Text style={[type.caption, { marginTop: 14 }]}>
             Glisse pour déplacer · pince pour zoomer
           </Text>
+          {!!draft.credit && (
+            <Text style={[label, { marginTop: 8, textAlign: 'center' }]}>{draft.credit}</Text>
+          )}
         </View>
 
         <View style={styles.controls}>

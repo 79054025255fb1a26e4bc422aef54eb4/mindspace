@@ -1,4 +1,3 @@
-import * as ImagePicker from 'expo-image-picker';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -17,7 +16,8 @@ import { CameraTarget, clamp, clampOnWall, EYE, newTarget, wallHit } from '../sc
 import { PagerContext, uid, useBrain } from '../store';
 import { accent, colors, label } from '../theme';
 import { Format, Item, roomDims, roomSizes } from '../types';
-import { prepareImport } from '../images';
+import { ImageTray } from '../components/ImageTray';
+import { Picked } from '../photos';
 
 const BRAIN_PAGE = 2;
 const formatFor = (w: number, h: number): Format =>
@@ -54,14 +54,11 @@ export function BrainScreen() {
   const selected = brain.items.find((i) => i.id === selectedId) ?? null;
   const empty = brain.items.length === 0;
 
-  const addImage = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      // Full quality here: prepareImport shrinks and re-encodes it once.
-      quality: 1,
-    });
-    if (res.canceled || !res.assets?.[0]) return;
-    const a = await prepareImport(res.assets[0].uri, res.assets[0].width, res.assets[0].height);
+  // Adding an image opens the drawer (your photos, or image search); the pick goes to the editor.
+  const [tray, setTray] = useState(false);
+  const addImage = () => setTray(true);
+  const onPicked = (a: Picked) => {
+    setTray(false);
     const imgW = a.width || 1000;
     const imgH = a.height || 1000;
     // New images go on the wall right in front of where you are looking.
@@ -76,6 +73,7 @@ export function BrainScreen() {
         uri: a.uri,
         imgW,
         imgH,
+        credit: a.credit,
         format: formatFor(imgW, imgH),
         shape: 'rounded',
         scale: 1,
@@ -225,6 +223,8 @@ export function BrainScreen() {
           </View>
         )}
       </View>
+
+      <ImageTray visible={tray} onClose={() => setTray(false)} onPick={onPicked} />
 
       <ImageEditor
         item={editing?.item ?? null}
