@@ -325,7 +325,9 @@ function SearchPage({
       setStatus('idle');
       return;
     }
-    const t = setTimeout(() => run(query), 450);
+    // Wait for a real pause and at least 2 letters: each request counts against the free limit.
+    if (query.trim().length < 2) return;
+    const t = setTimeout(() => run(query), 700);
     return () => clearTimeout(t);
   }, [query, run]);
 
@@ -357,7 +359,9 @@ function SearchPage({
               <Text style={styles.chipText}>{s}</Text>
             </Pressable>
           ))}
-          <Text style={[label, styles.credit]}>Images sous licence libre · Openverse</Text>
+          <Text style={[label, styles.credit]}>
+            Images sous licence libre · Openverse · Wikimedia Commons
+          </Text>
         </View>
       ) : status === 'loading' ? (
         <ActivityIndicator style={{ marginTop: 40 }} />

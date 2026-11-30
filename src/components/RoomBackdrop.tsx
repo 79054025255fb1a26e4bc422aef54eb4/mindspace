@@ -6,6 +6,9 @@ import { Brain, roomDims } from '../types';
 
 let counter = 0;
 
+/** Lines where walls, floor and ceiling meet: soft grey, just enough to read the room. */
+const EDGE = 'rgba(20,30,60,0.17)';
+
 /** Almost pure white faces, only nuanced enough for the room to read. */
 const FACE = {
   ceiling: '#F9F9FA',
@@ -29,7 +32,14 @@ export function RoomBackdrop({ v, cam, brain }: { v: View; cam: Camera; brain: B
   const face = (key: keyof typeof faces, fill: string) => {
     const pts = polygon(v, cam, faces[key]);
     return pts ? (
-      <Polygon key={key} points={pts} fill={fill} stroke="rgba(20,30,60,0.045)" strokeWidth={0.8} />
+      <Polygon
+        key={key}
+        points={pts}
+        fill={fill}
+        stroke={EDGE}
+        strokeWidth={1.2}
+        strokeLinejoin="round"
+      />
     ) : null;
   };
 

@@ -96,16 +96,40 @@ type OpenverseImage = {
 
 export type SearchResult = Tile & { url: string; credit: string };
 
-/** Openverse: openly licensed images, usable without an API key (with a request limit). */
+/** Openverse: openly licensed images, usable without an API key (with a low request limit). */
 const OPENVERSE = 'https://api.openverse.org/v1/images/';
+/** Anonymous requests are refused above 20 results per page. */
+const PAGE_SIZE = 20;
 
+/** Same results again (typing back a previous word, paging back): no new request. */
+const cache = new Map<string, { results: SearchResult[]; more: boolean }>();
+
+/**
+ * Searches Openverse first; when it refuses (anonymous limit reached, error, offline…) falls back
+ * to Wikimedia Commons, which needs no key either. Each result keeps its author and license.
+ */
 export async function searchImages(query: string, page = 1, signal?: AbortSignal) {
-  const params = `q=${encodeURIComponent(query)}&page=${page}&page_size=30&mature=false`;
+  const key = `${query.toLowerCase()}|${page}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  let out: { results: SearchResult[]; more: boolean };
+  try {
+    out = await searchOpenverse(query, page, signal);
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    out = await searchCommons(query, page, signal);
+  }
+  cache.set(key, out);
+  return out;
+}
+
+async function searchOpenverse(query: string, page: number, signal?: AbortSignal) {
+  const params = `q=${encodeURIComponent(query)}&page=${page}&page_size=${PAGE_SIZE}&mature=false`;
   const res = await fetch(`${OPENVERSE}?${params}`, { signal });
   if (!res.ok) throw new Error(res.status === 429 ? 'limit' : `http ${res.status}`);
   const json = (await res.json()) as { results?: OpenverseImage[]; page_count?: number };
   const results = (json.results ?? []).map<SearchResult>((r) => ({
-    id: r.id,
+    id: `ov-${r.id}`,
     url: r.url,
     thumb: r.thumbnail || r.url,
     width: r.width || 0,
@@ -119,6 +143,78 @@ export async function searchImages(query: string, page = 1, signal?: AbortSignal
       .join(' · '),
   }));
   return { results, more: page < (json.page_count ?? 1) };
+}
+
+const COMMONS = 'https://commons.wikimedia.org/w/api.php';
+/** Wikimedia asks apps to say who they are (no personal data in it). */
+const COMMONS_HEADERS = { 'Api-User-Agent': 'Mindspace/0.1 (prototype)' };
+/** Width asked for when an image goes on a wall: plenty, and much lighter than the original. */
+const WALL_WIDTH = 1600;
+
+type CommonsPage = {
+  pageid: number;
+  imageinfo?: {
+    url: string;
+    thumburl?: string;
+    width: number;
+    height: number;
+    extmetadata?: Record<string, { value?: string } | undefined>;
+  }[];
+};
+
+const stripHtml = (s?: string) =>
+  (s ?? '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+async function searchCommons(query: string, page: number, signal?: AbortSignal) {
+  const params = [
+    'action=query',
+    'format=json',
+    'origin=*',
+    'generator=search',
+    'gsrnamespace=6',
+    `gsrsearch=${encodeURIComponent(`${query} filetype:bitmap`)}`,
+    `gsrlimit=${PAGE_SIZE}`,
+    `gsroffset=${(page - 1) * PAGE_SIZE}`,
+    'prop=imageinfo',
+    'iiprop=url|size|extmetadata',
+    'iiurlwidth=400',
+    'iiextmetadatafilter=Artist|LicenseShortName',
+  ].join('&');
+  const res = await fetch(`${COMMONS}?${params}`, { signal, headers: COMMONS_HEADERS });
+  if (!res.ok) throw new Error(res.status === 429 ? 'limit' : `http ${res.status}`);
+  const json = (await res.json()) as {
+    query?: { pages?: Record<string, CommonsPage> };
+    continue?: unknown;
+  };
+  const pages = Object.values(json.query?.pages ?? {});
+  const results = pages.flatMap<SearchResult>((p) => {
+    const ii = p.imageinfo?.[0];
+    if (!ii) return [];
+    const thumb = ii.thumburl ?? ii.url;
+    // Thumbnails can be asked at any width by rewriting the "400px-" part of their URL.
+    const big =
+      ii.width > WALL_WIDTH && ii.thumburl
+        ? ii.thumburl.replace(/\/400px-/, `/${WALL_WIDTH}px-`)
+        : ii.url;
+    const artist = stripHtml(ii.extmetadata?.Artist?.value);
+    const license = stripHtml(ii.extmetadata?.LicenseShortName?.value);
+    return [
+      {
+        id: `wc-${p.pageid}`,
+        url: big,
+        thumb,
+        width: ii.width > WALL_WIDTH ? WALL_WIDTH : ii.width,
+        height: ii.width > WALL_WIDTH ? Math.round((ii.height * WALL_WIDTH) / ii.width) : ii.height,
+        credit: [artist ? `© ${artist}` : null, license || null, 'via Wikimedia Commons']
+          .filter(Boolean)
+          .join(' · '),
+      },
+    ];
+  });
+  return { results, more: !!json.continue };
 }
 
 /** Downloads a search result once and makes the same light local copy as a library photo. */

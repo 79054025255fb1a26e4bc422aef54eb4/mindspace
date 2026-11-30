@@ -5,6 +5,7 @@ import {
   PanResponder,
   Platform,
   StyleSheet,
+  useWindowDimensions,
   View,
   ViewStyle,
 } from 'react-native';
@@ -38,6 +39,9 @@ import { RoomBackdrop } from './RoomBackdrop';
  * - edit: same, plus tap selects an image and dragging a selected image slides it along the walls.
  */
 export type BrainViewMode = 'feed' | 'view' | 'edit';
+
+/** Strips on the left/right screen edges where a swipe still changes page. */
+const PAGE_EDGE = 24;
 
 /** Images are laid out at this width, then warped onto the wall by a perspective matrix. */
 const BASE_W = 360;
@@ -90,6 +94,7 @@ export function BrainView({
   camRef,
 }: Props) {
   const { setSwipeEnabled } = useContext(PagerContext);
+  const { width: screenW } = useWindowDimensions();
   const ownTarget = useRef<CameraTarget>(newTarget());
   const target = camRef ?? ownTarget;
   const tilt = useRef({ x: 0, y: 0 });
@@ -338,6 +343,14 @@ export function BrainView({
   return (
     <View
       style={[{ width, height, overflow: 'hidden', backgroundColor: '#FFFFFF' }, style]}
+      // The pages scroll natively and would start moving before our gesture is granted: lock
+      // the swipe as soon as a finger lands, except on the screen edges (kept to change page).
+      onTouchStart={(e) => {
+        const x = e.nativeEvent.pageX;
+        if (x > PAGE_EDGE && x < screenW - PAGE_EDGE) setSwipeEnabled(false);
+      }}
+      onTouchEnd={() => setSwipeEnabled(true)}
+      onTouchCancel={() => setSwipeEnabled(true)}
       {...responder.panHandlers}
     >
       <RoomBackdrop v={v} cam={cam} brain={brain} />
