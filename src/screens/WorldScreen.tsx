@@ -37,6 +37,64 @@ import { Person } from '../types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const land = feature(landTopo as any, (landTopo as any).objects.land) as any;
+
+type Ring = [number, number][];
+
+/** Douglas–Peucker on a closed ring (degrees). Rings that collapse are dropped. */
+function simplifyRing(ring: Ring, tol: number): Ring | null {
+  if (ring.length <= 4) return ring;
+  const keep = new Uint8Array(ring.length);
+  // A closed ring starts and ends on the same point: split it at the point farthest from the
+  // start first, otherwise every distance to the (empty) first segment is 0 and all is lost.
+  let split = 1;
+  for (let i = 1; i < ring.length - 1; i++)
+    if (
+      Math.hypot(ring[i][0] - ring[0][0], ring[i][1] - ring[0][1]) >
+      Math.hypot(ring[split][0] - ring[0][0], ring[split][1] - ring[0][1])
+    )
+      split = i;
+  keep[0] = keep[split] = keep[ring.length - 1] = 1;
+  const stack: [number, number][] = [
+    [0, split],
+    [split, ring.length - 1],
+  ];
+  while (stack.length) {
+    const [a, b] = stack.pop()!;
+    const [ax, ay] = ring[a];
+    const [bx, by] = ring[b];
+    const len = Math.hypot(bx - ax, by - ay) || 1e-9;
+    let far = -1;
+    let best = tol;
+    for (let i = a + 1; i < b; i++) {
+      const [px, py] = ring[i];
+      const d = Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / len;
+      if (d > best) {
+        best = d;
+        far = i;
+      }
+    }
+    if (far >= 0) {
+      keep[far] = 1;
+      stack.push([a, far], [far, b]);
+    }
+  }
+  const out = ring.filter((_, i) => keep[i]);
+  return out.length >= 4 ? out : null;
+}
+
+/** Same land with fewer points: far away, nobody sees the details (and they cost frames). */
+function simplifyLand(tol: number) {
+  const polys = (land.features ?? [land]).flatMap(
+    (f: { geometry: { type: string; coordinates: Ring[][] | Ring[] } }) =>
+      f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
+  ) as Ring[][];
+  const coordinates = polys
+    .map((poly) => poly.map((r) => simplifyRing(r, tol)).filter(Boolean) as Ring[])
+    .filter((poly) => poly.length > 0);
+  return { type: 'MultiPolygon', coordinates } as const;
+}
+const landFar = simplifyLand(0.7);
+const landMid = simplifyLand(0.25);
 const graticule = geoGraticule10();
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -55,49 +113,97 @@ const EDGE = 28;
  */
 export function WorldScreen() {
   const { width, height } = useWindowDimensions();
-  const { gesture: pager } = useContext(PagerContext);
+  const { gesture: pager, page } = useContext(PagerContext);
   // At zoom 1 the globe is wider than the screen: it fills the page, the curve shows at the top.
   const baseR = Math.min(width * 0.75, height * 0.42);
   const cx = width / 2;
   const cy = height / 2 + 30;
 
-  // rotation = [lambda, phi] in degrees (d3 convention: the point at -lambda,-phi faces us)
-  const [rot, setRot] = useState<[number, number]>([-10, -35]);
-  const [zoom, setZoom] = useState(1);
-  const [selected, setSelected] = useState<Person | null>(null);
-  const rotRef = useRef(rot);
-  rotRef.current = rot;
+  // rotation = [lambda, phi] in degrees (d3 convention: the point at -lambda,-phi faces us).
+  // The refs are the truth; one animation loop copies them to the screen once per frame.
+  const [view, setView] = useState({ rot: [-10, -35] as [number, number], zoom: 1 });
+  const { rot, zoom } = view;
+  const rotRef = useRef<[number, number]>(rot);
   const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
+  /** Zoom buttons ease towards this. */
+  const zoomGoal = useRef<number | null>(null);
+  const [selected, setSelected] = useState<Person | null>(null);
   const baseRef = useRef(baseR);
   baseRef.current = baseR;
   const interacting = useRef(false);
-  const anim = useRef<number | null>(null);
+  /** Spin left after a fling, in degrees per frame. */
+  const fling = useRef<[number, number]>([0, 0]);
+  /** Flight to a person: from/to and start time. */
+  const fly = useRef<{
+    from: { l: number; p: number; z: number };
+    to: { l: number; p: number; z: number };
+    t0: number;
+    person: Person;
+  } | null>(null);
   const start = useRef({ rot: rot, zoom: 1 });
+  const visible = page === 0;
 
-  // Slow idle spin until the user touches it (slower when zoomed in).
+  // The one loop: only while the page is on screen (it used to redraw the globe 60 times a
+  // second behind the feed, slowing down the whole app).
   useEffect(() => {
-    let last = Date.now();
+    if (!visible) return;
     let id: number;
+    let last = Date.now();
     const tick = () => {
       const now = Date.now();
-      if (!interacting.current && anim.current === null && !selected) {
-        setRot(([l, p]) => [l + ((now - last) * 0.004) / zoomRef.current, p]);
-      }
+      const dt = Math.min(64, now - last);
       last = now;
+      let [l, p] = rotRef.current;
+      let z = zoomRef.current;
+      const f = fly.current;
+      if (f) {
+        const t = Math.min(1, (now - f.t0) / 750);
+        const e = 1 - Math.pow(1 - t, 3);
+        l = f.from.l + (f.to.l - f.from.l) * e;
+        p = f.from.p + (f.to.p - f.from.p) * e;
+        z = f.from.z + (f.to.z - f.from.z) * e;
+        if (t >= 1) {
+          fly.current = null;
+          setSelected(f.person);
+        }
+      } else if (!interacting.current) {
+        const [vl, vp] = fling.current;
+        if (Math.abs(vl) + Math.abs(vp) > 0.01) {
+          l += vl;
+          p = clamp(p + vp, -85, 85);
+          fling.current = [vl * 0.93, vp * 0.93];
+        } else if (!selected) {
+          // Slow idle spin (slower when zoomed in).
+          l += (dt * 0.004) / z;
+        }
+        if (zoomGoal.current !== null) {
+          z += (zoomGoal.current - z) * 0.2;
+          if (Math.abs(zoomGoal.current - z) < 0.002) {
+            z = zoomGoal.current;
+            zoomGoal.current = null;
+          }
+        }
+      }
+      const [ol, op] = rotRef.current;
+      if (l !== ol || p !== op || z !== zoomRef.current) {
+        rotRef.current = [l, p];
+        zoomRef.current = z;
+        setView({ rot: [l, p], zoom: z });
+      }
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [selected]);
+  }, [visible, selected]);
 
   const grab = () => {
     interacting.current = true;
-    if (anim.current !== null) cancelAnimationFrame(anim.current);
-    anim.current = null;
+    fly.current = null;
+    zoomGoal.current = null;
+    fling.current = [0, 0];
   };
   // Native gestures: on the map a drag spins the globe and never slides the page (right edge
-  // excepted, to go back to the feed).
+  // excepted, to go back to the feed). They only write the refs; the loop draws.
   const pan = usePanGesture({
     runOnJS: true,
     disableReanimated: true,
@@ -112,7 +218,12 @@ export function WorldScreen() {
       // The ground follows the finger: degrees per pixel at the current scale.
       const k = 57.3 / (baseRef.current * zoomRef.current);
       const r = start.current.rot;
-      setRot([r[0] + e.translationX * k, clamp(r[1] - e.translationY * k, -85, 85)]);
+      rotRef.current = [r[0] + e.translationX * k, clamp(r[1] - e.translationY * k, -85, 85)];
+    },
+    onDeactivate: (e) => {
+      // Keep spinning with the speed of the throw (points/s → degrees per frame).
+      const k = 57.3 / (baseRef.current * zoomRef.current);
+      fling.current = [(e.velocityX * k) / 60, (-e.velocityY * k) / 60];
     },
     onFinalize: () => {
       interacting.current = false;
@@ -126,7 +237,9 @@ export function WorldScreen() {
       start.current = { ...start.current, zoom: zoomRef.current };
     },
     onActivate: grab,
-    onUpdate: (e) => setZoom(clamp(start.current.zoom * e.scale, ZOOM_MIN, ZOOM_MAX)),
+    onUpdate: (e) => {
+      zoomRef.current = clamp(start.current.zoom * e.scale, ZOOM_MIN, ZOOM_MAX);
+    },
     onFinalize: () => {
       interacting.current = false;
     },
@@ -135,22 +248,32 @@ export function WorldScreen() {
 
   const R = baseR * zoom;
   const projection = useMemo(
-    () => geoOrthographic().scale(R).translate([cx, cy]).rotate([rot[0], rot[1], 0]).clipAngle(90),
+    () =>
+      geoOrthographic()
+        .scale(R)
+        .translate([cx, cy])
+        .rotate([rot[0], rot[1], 0])
+        .clipAngle(90)
+        // Coarser curve resampling (in pixels): invisible, far fewer points to draw.
+        .precision(1.5),
     [rot, R, cx, cy]
   );
-  const path = useMemo(() => geoPath(projection), [projection]);
+  // 1 decimal is plenty on screen and makes the path strings much shorter.
+  const path = useMemo(() => geoPath(projection).digits(1), [projection]);
+  const landShape = zoom < 1.8 ? landFar : zoom < 4 ? landMid : land;
   const center: [number, number] = [-rot[0], -rot[1]];
   const showNames = zoom >= 1.6;
 
   const zoomBy = (f: number) => {
     tap('light');
-    setZoom((z) => clamp(z * f, ZOOM_MIN, ZOOM_MAX));
+    zoomGoal.current = clamp((zoomGoal.current ?? zoomRef.current) * f, ZOOM_MIN, ZOOM_MAX);
   };
 
   /** Spin the globe so the person is centered, zoom in, then open their head. */
   const flyTo = (p: Person) => {
     tap('select');
-    if (anim.current !== null) cancelAnimationFrame(anim.current);
+    fling.current = [0, 0];
+    zoomGoal.current = null;
     const from = { l: rotRef.current[0], p: rotRef.current[1], z: zoomRef.current };
     // Shortest way around in longitude.
     let toL = -p.lon;
@@ -158,20 +281,7 @@ export function WorldScreen() {
     while (toL - from.l < -180) toL += 360;
     // The person ends up a bit above the middle, so the sheet does not hide them.
     const to = { l: toL, p: -p.lat - 4 / Math.max(1, from.z), z: Math.max(from.z, 4) };
-    const t0 = Date.now();
-    const D = 750;
-    const step = () => {
-      const t = Math.min(1, (Date.now() - t0) / D);
-      const e = 1 - Math.pow(1 - t, 3);
-      setRot([from.l + (to.l - from.l) * e, from.p + (to.p - from.p) * e]);
-      setZoom(from.z + (to.z - from.z) * e);
-      if (t < 1) anim.current = requestAnimationFrame(step);
-      else {
-        anim.current = null;
-        setSelected(p);
-      }
-    };
-    anim.current = requestAnimationFrame(step);
+    fly.current = { from, to, t0: Date.now(), person: p };
   };
 
   return (
@@ -196,7 +306,12 @@ export function WorldScreen() {
             <Circle cx={cx} cy={cy} r={R * 1.075} fill="url(#atmo)" />
             <Circle cx={cx} cy={cy} r={R} fill={colors.ocean} />
             <Path d={path(graticule) ?? ''} stroke="#E2E5EA" strokeWidth={0.6} fill="none" />
-            <Path d={path(land) ?? ''} fill={colors.land} stroke="#FFFFFF" strokeWidth={0.6} />
+            <Path
+              d={path(landShape as never) ?? ''}
+              fill={colors.land}
+              stroke="#FFFFFF"
+              strokeWidth={0.6}
+            />
             <G>
               {people.map((p) => {
                 if (geoDistance([p.lon, p.lat], center) > Math.PI / 2 - 0.05) return null;
@@ -290,7 +405,7 @@ export function WorldScreen() {
         person={selected}
         onClose={() => {
           setSelected(null);
-          setZoom((z) => Math.max(1, z * 0.7));
+          zoomGoal.current = Math.max(1, zoomRef.current * 0.7);
         }}
       />
     </View>
