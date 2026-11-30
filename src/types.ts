@@ -13,7 +13,8 @@ export const FULL_CROP: Crop = { x: 0, y: 0, w: 1, h: 1 };
 export type Stroke = { mode: 'erase' | 'restore'; size: number; points: number[] };
 
 /** The four walls, named as seen from the center (north = straight ahead when you arrive). */
-export type Wall = 'north' | 'east' | 'south' | 'west';
+/** The 6 faces of the box an image can be stuck on: 4 walls, the floor and the ceiling. */
+export type Wall = 'north' | 'east' | 'south' | 'west' | 'floor' | 'ceiling';
 
 /** One image stuck on a wall of a brain. */
 export type Item = {

@@ -13,7 +13,7 @@ import { Glass, GlassButton, PrimaryButton, tap } from '../components/Glass';
 import { ImageEditor } from '../components/ImageEditor';
 import { Slider } from '../components/Slider';
 import { recenterCamera, resetCamera, useCamera } from '../camera';
-import { clamp, clampOnWall, EYE, wallHit } from '../scene';
+import { cameraFor, clampOnWall, EYE, lookHit, wallHit } from '../scene';
 import { PagerShield } from '../components/PagerShield';
 import { PagerContext, uid, useBrain } from '../store';
 import { Palette, accent, label } from '../theme';
@@ -80,11 +80,13 @@ export function BrainScreen() {
     setTray(false);
     const imgW = a.width || 1000;
     const imgH = a.height || 1000;
-    // New images go on the wall right in front of where you are looking.
-    const t = { yaw: cam.yaw.value, pitch: cam.pitch.value };
-    const { wall, u } = wallHit(brain, t.yaw);
-    const { w: rw, d: rd } = roomDims[brain.size];
-    const toWall = Math.min(rw, rd) / 2;
+    // New images go where you are looking: a wall, the floor or the ceiling.
+    const camNow = cameraFor(
+      { yaw: cam.yaw.value, pitch: cam.pitch.value, dolly: cam.dolly.value },
+      { x: 0, y: 0 },
+      brain
+    );
+    const hit = lookHit(brain, camNow) ?? { ...wallHit(brain, cam.yaw.value), v: EYE };
     setEditing({
       isNew: true,
       item: clampOnWall(brain, {
@@ -95,9 +97,9 @@ export function BrainScreen() {
         imgH,
         credit: a.credit,
         crop: FULL_CROP,
-        wall,
-        u,
-        v: clamp(EYE + Math.tan(t.pitch) * toWall, 0.8, 3),
+        wall: hit.wall,
+        u: hit.u,
+        v: hit.v,
         size: 1.3,
       }),
     });
@@ -169,7 +171,7 @@ export function BrainScreen() {
             <Glass style={styles.card}>
               <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
               <Text style={styles.hint}>
-                Glisse-la le long des murs · à deux doigts dessus : tourne et agrandis
+                Glisse-la sur les murs, le sol, le plafond · tourne-la avec la poignée ⟳
               </Text>
               <Slider
                 label="Taille"

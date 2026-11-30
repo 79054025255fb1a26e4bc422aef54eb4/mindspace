@@ -142,7 +142,7 @@ src/
 - [ ] Valeurs au centimètre, grille, aligner / répartir, dupliquer, verrouiller, ordre des calques
 - [ ] Découpe libre au lasso + **détourage automatique** (retirer le fond d'une photo)
 - [ ] **Plusieurs salles reliées par des portes** : le cerveau « découpé en zones » de l'idée d'origine
-- [ ] Images au sol et au plafond
+- [x] Images au sol et au plafond (toute la boîte), poignée de rotation sur l'image posée
 - [ ] Ambiances lumineuses (toujours blanc, mais lumière du matin / galerie / néon doux)
 - [ ] Liens sur une image (vers une musique, un site)
 - [ ] Vidéos sur les murs (Premium)
