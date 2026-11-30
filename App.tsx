@@ -108,7 +108,8 @@ function Shell() {
 
               {/* Top switcher, also the way to change page on desktop web. */}
               <View style={styles.tabs} pointerEvents="box-none">
-                <Glass radius={999} style={styles.pill}>
+                {/* No live blur over the moving globe (page 0): it would be redone every frame. */}
+                <Glass radius={999} blur={page !== 0} style={styles.pill}>
                   {PAGES.map((label, i) => (
                     <Pressable
                       key={label}
@@ -126,7 +127,7 @@ function Shell() {
                 </Glass>
               </View>
               <View style={styles.settings} pointerEvents="box-none">
-                <SettingsButton />
+                <SettingsButton blur={page !== 0} />
               </View>
               <PhotoAccessIntro />
             </View>

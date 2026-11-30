@@ -11,7 +11,6 @@ import Animated, {
   cancelAnimation,
   Easing,
   SharedValue,
-  useAnimatedProps,
   useAnimatedStyle,
   useDerivedValue,
   useFrameCallback,
@@ -19,13 +18,13 @@ import Animated, {
   withDecay,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { BrainPost } from '../components/BrainPost';
 import { BrainViewer } from '../components/BrainViewer';
 import { Glass, GlassIcon, tap } from '../components/Glass';
 import { people } from '../data/mock';
-import { GlobeView, GRATICULE, LAND, project, shapePath, unit } from '../globe';
+import { GlobeCanvas } from '../components/GlobeCanvas';
+import { GlobeView, project, unit } from '../globe';
 import { PagerContext } from '../store';
 import { Palette, accent, label, radius } from '../theme';
 import { useStyles, useTheme } from '../ThemeContext';
@@ -44,9 +43,6 @@ const EDGE = 28;
 /** Idle spin, degrees per millisecond (slower when zoomed in). */
 const IDLE = 0.004;
 const BUBBLE = 30;
-
-const AnimatedPath = Animated.createAnimatedComponent(Path);
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 /**
  * Left screen, like the Snap Map: the globe fills the whole screen, people are bubbles on it.
@@ -148,17 +144,6 @@ export function WorldScreen() {
   });
   const mapGesture = useSimultaneousGestures(pan, pinch);
 
-  // ---------- Drawing (UI thread) ----------
-  const landProps = useAnimatedProps(() => {
-    const z = zoom.value;
-    // Far away, nobody sees the details (and they cost frames).
-    const shape = z < 1.8 ? LAND.far : z < 4 ? LAND.mid : LAND.full;
-    return { d: shapePath(view.value, shape, true) };
-  });
-  const gridProps = useAnimatedProps(() => ({ d: shapePath(view.value, GRATICULE, false) }));
-  const oceanProps = useAnimatedProps(() => ({ r: baseR * zoom.value }));
-  const atmoProps = useAnimatedProps(() => ({ r: baseR * zoom.value * 1.075 }));
-
   const zoomBy = (f: number) => {
     tap('light');
     zoom.value = withTiming(clamp(zoom.value * f, ZOOM_MIN, ZOOM_MAX), { duration: 280 });
@@ -195,31 +180,16 @@ export function WorldScreen() {
       />
       <GestureDetector gesture={mapGesture}>
         <View style={StyleSheet.absoluteFill}>
-          <Svg width={width} height={height}>
-            <Defs>
-              <RadialGradient id="atmo" cx="50%" cy="50%" r="50%">
-                <Stop offset="0.9" stopColor="#9DB4FF" stopOpacity="0" />
-                <Stop offset="0.93" stopColor="#9DB4FF" stopOpacity="0.35" />
-                <Stop offset="1" stopColor="#9DB4FF" stopOpacity="0" />
-              </RadialGradient>
-            </Defs>
-            {/* Soft atmosphere around the globe. */}
-            <AnimatedCircle cx={cx} cy={cy} animatedProps={atmoProps} fill="url(#atmo)" />
-            <AnimatedCircle cx={cx} cy={cy} animatedProps={oceanProps} fill={colors.ocean} />
-            <AnimatedPath
-              animatedProps={gridProps}
-              stroke={colors.graticule}
-              strokeWidth={0.6}
-              fill="none"
-            />
-            <AnimatedPath
-              animatedProps={landProps}
-              fill={colors.land}
-              fillRule="evenodd"
-              stroke={colors.landEdge}
-              strokeWidth={0.6}
-            />
-          </Svg>
+          <GlobeCanvas
+            view={view}
+            zoom={zoom}
+            width={width}
+            height={height}
+            baseR={baseR}
+            cx={cx}
+            cy={cy}
+            colors={colors}
+          />
           {people.map((p) => (
             <Bubble
               key={p.id}
@@ -234,19 +204,20 @@ export function WorldScreen() {
       </GestureDetector>
 
       <View style={styles.top} pointerEvents="box-none">
-        <Glass radius={999} style={styles.chip}>
+        <Glass radius={999} blur={false} style={styles.chip}>
           <View style={styles.liveDot} />
           <Text style={styles.chipText}>{people.length} cerveaux autour du monde</Text>
         </Glass>
       </View>
 
       <View style={styles.controls} pointerEvents="box-none">
-        <GlassIcon icon="+" label="Zoomer" onPress={() => zoomBy(1.6)} />
-        <GlassIcon icon="−" label="Dézoomer" onPress={() => zoomBy(1 / 1.6)} />
+        {/* No live blur over the moving globe (recomputed every frame). */}
+        <GlassIcon icon="+" label="Zoomer" blur={false} onPress={() => zoomBy(1.6)} />
+        <GlassIcon icon="−" label="Dézoomer" blur={false} onPress={() => zoomBy(1 / 1.6)} />
       </View>
 
       <View style={styles.bottom} pointerEvents="none">
-        <Glass radius={999} style={styles.privacy}>
+        <Glass radius={999} blur={false} style={styles.privacy}>
           <Text style={label}>Lieux approximatifs · jamais de position exacte</Text>
         </Glass>
       </View>
@@ -367,11 +338,11 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 2,
+      // A ring instead of a shadow: a shadow on a view that moves every frame is redrawn
+      // every frame on iOS.
       borderColor: '#FFFFFF',
-      shadowColor: '#1E2850',
-      shadowOpacity: 0.18,
-      shadowRadius: 4,
-      shadowOffset: { width: 0, height: 2 },
+      outlineColor: 'rgba(30,40,80,0.14)',
+      outlineWidth: 1,
     },
     bubbleOn: { borderColor: accent, transform: [{ scale: 1.25 }] },
     initial: { fontSize: 13, fontWeight: '700', color: '#111111' },

@@ -10,8 +10,11 @@ import landTopo from 'world-atlas/land-110m.json';
 
 type Ring = [number, number][];
 
-/** A shape ready for the UI thread: flat x,y,z unit vectors and where each ring starts. */
-export type Shape = { xyz: number[]; starts: number[] };
+/**
+ * A shape ready for the UI thread: flat x,y,z unit vectors, where each ring starts, and for each
+ * ring a "cap" (center direction x,y,z + angular radius) to skip rings that are off screen.
+ */
+export type Shape = { xyz: number[]; starts: number[]; caps: number[] };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const land = feature(landTopo as any, (landTopo as any).objects.land) as any;
@@ -70,7 +73,29 @@ const toShape = (rings: Ring[]): Shape => {
     }
   }
   starts.push(xyz.length / 3);
-  return { xyz, starts };
+  // Bounding cap of each ring: average direction, and the widest angle from it.
+  const caps: number[] = [];
+  for (let k = 0; k < starts.length - 1; k++) {
+    let mx = 0;
+    let my = 0;
+    let mz = 0;
+    for (let i = starts[k]; i < starts[k + 1]; i++) {
+      mx += xyz[i * 3];
+      my += xyz[i * 3 + 1];
+      mz += xyz[i * 3 + 2];
+    }
+    const n = Math.hypot(mx, my, mz) || 1;
+    mx /= n;
+    my /= n;
+    mz /= n;
+    let ang = 0;
+    for (let i = starts[k]; i < starts[k + 1]; i++) {
+      const dot = mx * xyz[i * 3] + my * xyz[i * 3 + 1] + mz * xyz[i * 3 + 2];
+      ang = Math.max(ang, Math.acos(Math.max(-1, Math.min(1, dot))));
+    }
+    caps.push(mx, my, mz, ang);
+  }
+  return { xyz, starts, caps };
 };
 
 const allRings = (): Ring[] =>
@@ -132,11 +157,28 @@ const f1 = (n: number) => {
  * SVG path of a shape seen from the view, cut at the horizon. Closed shapes (land) follow the
  * globe's edge between where they leave and come back, so they stay filled correctly.
  */
-export function shapePath(v: GlobeView, s: Shape, closed: boolean): string {
+export function shapePath(
+  v: GlobeView,
+  s: Shape,
+  closed: boolean,
+  /** Half the screen's diagonal and its center offset: only what can be on screen is drawn. */
+  screen?: { half: number }
+): string {
   'worklet';
   let d = '';
-  const { xyz, starts } = s;
+  const { xyz, starts, caps } = s;
+  // The part of the sphere that can be on screen: a cap around the point facing you. Zoomed in
+  // on a city it is a few degrees wide, so almost every coastline is skipped (like map tiles).
+  const lo = v.lon0 * RAD;
+  const la = v.lat0 * RAD;
+  const vx = Math.cos(la) * Math.cos(lo);
+  const vy = Math.cos(la) * Math.sin(lo);
+  const vz = Math.sin(la);
+  const viewAngle = screen && screen.half < v.r ? Math.asin(screen.half / v.r) : Math.PI / 2;
   for (let k = 0; k < starts.length - 1; k++) {
+    const dot = vx * caps[k * 4] + vy * caps[k * 4 + 1] + vz * caps[k * 4 + 2];
+    const away = Math.acos(Math.max(-1, Math.min(1, dot)));
+    if (away - caps[k * 4 + 3] > viewAngle) continue;
     const a = starts[k];
     const b = starts[k + 1];
     let started = false;
