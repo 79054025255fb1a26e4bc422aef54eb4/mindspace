@@ -11,6 +11,31 @@ Lu en premier par tout nouveau chat. Modifié dans **un seul chat à la fois** (
 - **Branche unique** : `claude/funny-cerf-k5gwzk`. Pas de branche par chat.
 - **Règle de chaque chat** : pull au début, push à la fin. Ce qui n'est pas poussé n'existe pas pour les autres chats.
 
+## Phases
+
+**Phase 0 — Organisation (faite en grande partie)**
+- Document de stratégie `docs/STRATEGIE.md` (fait).
+- Règles des chats et branche unique `claude/funny-cerf-k5gwzk` (fait).
+- Trancher le routeur : Expo Router ou pager maison, et mettre `AGENTS.md` en accord (à faire avant la phase 1 si la navigation bouge).
+- Valider les paliers de décision (à faire).
+- Préciser budget et temps disponibles (à faire).
+- Choisir le nom de domaine (à faire avant la phase 2).
+
+**Phase 1 — Partage en story (sans backend)**
+Carte 9:16 générée sur l'appareil, partage via la feuille de partage vers Instagram, mention du compte de l'app.
+
+**Phase 2 — Publication d'un cerveau**
+Backend Supabase, comptes, cerveau publié à une URL publique, position floue uniquement.
+
+**Phase 3 — Page web du cerveau**
+Export web de la scène, consultable sans installer, bouton « Fais le tien ».
+
+**Phase 4 — Invitation et onboarding**
+Le lien retient l'inviteur, onboarding en trois écrans, apparition sur le globe de l'inviteur.
+
+**Phase 5 — Vidéo de rotation**
+Boucle de 5 s rendue côté serveur, pour les stories.
+
 ## Vision (rappel)
 
 « Viens dans ma tête » : un cerveau = un monde à 360° en 2.5D, Frutiger Aero, clean comme Apple.
