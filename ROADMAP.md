@@ -244,6 +244,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Moteur de recherche d'images intégré **mis en pause** (Openverse / Wikimedia / Pixabay pas assez beaux, Pexels fermé, Pinterest sans recherche ouverte) : retiré du tiroir. Pistes pour plus tard : coller un lien Pinterest, Unsplash, « Partager vers Mindspace » (build natif)
   - [x] Caméra sur Reanimated (calcul de la vue hors de React) : fait par la session « optimisation fluide », fusionné
   - [x] Retours du test iPhone après Expo Router : double tap sur une publication = j'aime (gros cœur qui apparaît là où on tape, ne retire jamais le j'aime) ; coins de la salle accessibles (aimant qui colle l'image contre les bords à moins de 12 cm, et la caméra ne tourne plus dès qu'on approche le doigt du bord de l'écran : il faut y rester 0,35 s) ; carte plus détaillée (côtes au 1:50 m, frontières des pays qui apparaissent en zoomant, noms des pays puis des grandes villes puis d'autres villes)
+  - [x] Zoomer jusqu'aux rues : passé l'échelle d'un pays, le globe laisse la place à une vraie carte (Apple Plans / Google Maps, avec les bulles des gens) ; on dézoome pour retrouver le globe
 - [x] `main` comme branche par défaut
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur
