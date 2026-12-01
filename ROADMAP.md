@@ -191,7 +191,7 @@ src/
 
 ## 8. Qualité et outillage
 
-- [ ] Branche `main` par défaut (aujourd'hui c'est `prototype-v1`)
+- [x] Branche `main` par défaut
 - [x] ESLint + Prettier
 - [ ] Tests unitaires du moteur (projection, murs, homographie) : c'est là que les bugs seraient invisibles
 - [ ] Tests de parcours (Maestro) : créer un compte, coller une image, publier
@@ -242,7 +242,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Recherche : faux « bug » pendant le chargement (grille qui respire), pages chargées en chaîne puis effacées par une erreur, tiroir qui rouvrait sur le mauvais contenu
   - [x] Moteur de recherche d'images intégré **mis en pause** (Openverse / Wikimedia / Pixabay pas assez beaux, Pexels fermé, Pinterest sans recherche ouverte) : retiré du tiroir. Pistes pour plus tard : coller un lien Pinterest, Unsplash, « Partager vers Mindspace » (build natif)
   - [x] Caméra sur Reanimated (calcul de la vue hors de React) : fait par la session « optimisation fluide », fusionné
-- [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
+- [x] `main` comme branche par défaut
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur
 - [x] Passage à Expo Router : `src/app/_layout.tsx` (fournisseurs), `src/app/index.tsx` (les 3 pages), `src/app/[handle].tsx` (lien `mindspace://@pseudo` ou `/@pseudo` sur le web → ouvre le cerveau ; pseudo inconnu → accueil)
