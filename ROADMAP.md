@@ -146,6 +146,7 @@ src/
 - [ ] Ambiances lumineuses (toujours blanc, mais lumière du matin / galerie / néon doux)
 - [ ] Liens sur une image (vers une musique, un site)
 - [ ] Vidéos sur les murs (Premium)
+- [ ] **Mode avancé / relief** (idée du test iPhone) : au premier lancement on choisit « mode simple » ou « mode avancé » (changeable dans les paramètres). En mode avancé, les images ne sont plus seulement collées aux murs : on les déplace dans l'espace comme dans un éditeur 3D (style Roblox Studio), avec un outil de profondeur pour les décoller du mur et créer du relief. Demande de faire évoluer le moteur 2.5D (images à une distance du mur, tri par profondeur)
 
 ### Rejouer souvent
 - [ ] **Thème de la semaine** (« ta chambre à 15 ans », « ton été ») : une raison de revenir créer
@@ -242,6 +243,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Recherche : faux « bug » pendant le chargement (grille qui respire), pages chargées en chaîne puis effacées par une erreur, tiroir qui rouvrait sur le mauvais contenu
   - [x] Moteur de recherche d'images intégré **mis en pause** (Openverse / Wikimedia / Pixabay pas assez beaux, Pexels fermé, Pinterest sans recherche ouverte) : retiré du tiroir. Pistes pour plus tard : coller un lien Pinterest, Unsplash, « Partager vers Mindspace » (build natif)
   - [x] Caméra sur Reanimated (calcul de la vue hors de React) : fait par la session « optimisation fluide », fusionné
+  - [x] Retours du test iPhone après Expo Router : double tap sur une publication = j'aime (gros cœur qui apparaît là où on tape, ne retire jamais le j'aime) ; coins de la salle accessibles (aimant qui colle l'image contre les bords à moins de 12 cm, et la caméra ne tourne plus dès qu'on approche le doigt du bord de l'écran : il faut y rester 0,35 s) ; carte plus détaillée (côtes au 1:50 m, frontières des pays qui apparaissent en zoomant, noms des pays puis des grandes villes puis d'autres villes)
 - [x] `main` comme branche par défaut
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur
@@ -279,6 +281,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
 
 ### Phase 5 — Outils avancés · ~4–6 semaines
 - [ ] Mode précis, découpe au lasso, détourage
+- [ ] Mode avancé avec relief (images décollées des murs, outil de profondeur), proposé au premier lancement
 - [ ] Plusieurs salles + portes, stickers, cadres, recherche d'images intégrée, musique
 - **Fini quand** : les testeurs les plus créatifs font des cerveaux qu'on n'avait pas imaginés.
 

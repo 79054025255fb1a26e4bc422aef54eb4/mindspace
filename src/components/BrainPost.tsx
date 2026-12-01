@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { formatAgo, formatCount, useSocial } from '../social';
 import { Palette, accent, label, radius } from '../theme';
@@ -42,6 +42,15 @@ export function BrainPost({
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [fullCaption, setFullCaption] = useState(false);
   const [copied, setCopied] = useState(false);
+  /** Hearts popping where you double-tapped (several can be on screen at once). */
+  const [hearts, setHearts] = useState<{ id: number; x: number; y: number }[]>([]);
+  const likeByDoubleTap = (x: number, y: number) => {
+    // Like Instagram: a double tap only ever likes, it never un-likes.
+    tap('medium');
+    if (!liked) social.toggleLike(person.id);
+    const id = Date.now() + Math.random();
+    setHearts((h) => [...h, { id, x, y }]);
+  };
 
   const share = async () => {
     const message = `Viens dans la tête de ${person.name} sur Mindspace`;
@@ -79,7 +88,16 @@ export function BrainPost({
           mode="feed"
           live={active}
           onPress={onOpen}
+          onDoubleTap={likeByDoubleTap}
         />
+        {hearts.map((h) => (
+          <HeartBurst
+            key={h.id}
+            x={h.x}
+            y={h.y}
+            onDone={() => setHearts((all) => all.filter((o) => o.id !== h.id))}
+          />
+        ))}
         <View style={styles.badge} pointerEvents="none">
           <Text style={styles.badgeText}>360°</Text>
         </View>
@@ -155,6 +173,53 @@ export function BrainPost({
 
       <CommentsSheet person={commentsOpen ? person : null} onClose={() => setCommentsOpen(false)} />
     </View>
+  );
+}
+
+const HEART = 96;
+
+/** The big heart of a double tap: pops with a bounce, floats up a little and fades. */
+function HeartBurst({ x, y, onDone }: { x: number; y: number; onDone: () => void }) {
+  const [v] = useState(() => new Animated.Value(0));
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  });
+  useEffect(() => {
+    Animated.sequence([
+      Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 14 }),
+      Animated.delay(380),
+      Animated.timing(v, { toValue: 2, duration: 260, useNativeDriver: true }),
+    ]).start(() => done.current());
+  }, [v]);
+  // Slightly tilted, like a sticker slapped on.
+  const [tilt] = useState(() => `${Math.round(Math.random() * 30 - 15)}deg`);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: x - HEART / 2,
+        top: y - HEART / 2,
+        opacity: v.interpolate({ inputRange: [0, 0.2, 1, 2], outputRange: [0, 1, 1, 0] }),
+        transform: [
+          { translateY: v.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 0, -60] }) },
+          { scale: v.interpolate({ inputRange: [0, 1, 2], outputRange: [0.2, 1, 0.8] }) },
+          { rotate: tilt },
+        ],
+      }}
+    >
+      <Ionicons
+        name="heart"
+        size={HEART}
+        color="#FF3B5C"
+        style={{
+          textShadowColor: 'rgba(0,0,0,0.18)',
+          textShadowRadius: 12,
+          textShadowOffset: { width: 0, height: 4 },
+        }}
+      />
+    </Animated.View>
   );
 }
 
