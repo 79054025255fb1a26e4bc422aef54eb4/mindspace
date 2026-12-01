@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
-  Animated,
   Platform,
   Pressable,
   Share,
@@ -52,21 +51,13 @@ export function BrainScreen() {
   const cam = useCamera();
   const active = page === BRAIN_PAGE;
 
-  // Every time you enter your brain you "spawn" in it again, with a short boot message.
+  // Every time you enter your brain you "spawn" in it again (no message: removed on request).
   const [visit, setVisit] = useState(0);
-  const welcome = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!active) return;
     resetCamera(cam);
     setVisit((n) => n + 1);
-    welcome.setValue(0);
-    Animated.sequence([
-      Animated.delay(450),
-      Animated.spring(welcome, { toValue: 1, useNativeDriver: true, bounciness: 8 }),
-      Animated.delay(1500),
-      Animated.timing(welcome, { toValue: 0, duration: 350, useNativeDriver: true }),
-    ]).start();
-  }, [active, welcome]);
+  }, [active, cam]);
 
   const selected = brain.items.find((i) => i.id === selectedId) ?? null;
   const layers = selected ? layerInfo(brain.items, selected.id) : { above: 0, below: 0 };
@@ -171,24 +162,6 @@ export function BrainScreen() {
         </Pressable>
         <GlassButton label={copied ? 'Lien copié ✓' : 'Partager'} onPress={share} />
       </View>
-
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.welcome,
-          {
-            opacity: welcome,
-            transform: [
-              { translateY: welcome.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
-            ],
-          },
-        ]}
-      >
-        <Glass radius={18} style={styles.welcomeCard}>
-          <Text style={label}>Connexion établie</Text>
-          <Text style={styles.welcomeText}>Bienvenue dans ton cerveau</Text>
-        </Glass>
-      </Animated.View>
 
       <View style={styles.bottom} pointerEvents="box-none">
         {selected ? (
@@ -348,9 +321,6 @@ const makeStyles = (c: Palette) =>
     title: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5, color: c.ink },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: accent },
-    welcome: { position: 'absolute', top: '40%', alignSelf: 'center' },
-    welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
-    welcomeText: { fontSize: 17, fontWeight: '700', color: c.ink, letterSpacing: -0.3 },
     bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
     shield: { alignSelf: 'stretch', alignItems: 'center' },
     card: {

@@ -17,7 +17,7 @@ Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture s
 - **Droite — Mon cerveau** : sa propre salle blanche.
   - Caméra : tour complet à 360°, un peu vers le haut/bas, élan quand on lance, pincer pour avancer (sans traverser les murs), inclinaison du téléphone = petit déplacement (parallaxe).
   - Salle : blanc presque pur, à peine nuancé selon les faces, halo de lumière sur toute la vue, panneau lumineux au plafond, fin liseré nacré en bas des murs.
-  - Arrivée animée (« spawn ») : on arrive en regardant le plafond puis on se pose, message « Connexion établie · Bienvenue dans ton cerveau ».
+  - Arrivée animée (« spawn ») : on arrive en regardant le plafond puis on se pose (plus de message d'accueil : retiré à la demande).
   - Cerveau vide = la salle + une carte d'accueil pour ajouter sa première image.
   - Ajout d'images : au premier lancement on demande l'accès aux photos (comme Snap) ; « + Image » ouvre un tiroir avec ses photos (récentes d'abord). Le moteur de recherche d'images intégré est **en pause** (sources libres pas assez belles, Pinterest n'ouvre pas sa recherche).
   - Images : **partout dans la boîte** (4 murs, sol, plafond) : une nouvelle image se colle là où on regarde ; on la fait glisser d'une face à l'autre (elle passe les coins et les arêtes) ; on peut regarder jusqu'à ~70° vers le haut / le bas. Puis curseur taille, retouche : **recadrage libre** (4 encoches sur les côtés, poignée de rotation au-dessus du cadre façon Canva, jamais au-delà de la photo) et **gomme** (effacer / restaurer, utilisable en partant de l'extérieur de l'image, zoom à deux doigts pour les détails). Plus de formats ni de formes imposés : si on veut de l'arrondi, on le gomme soi-même. Toujours gardées entièrement sur leur mur.
