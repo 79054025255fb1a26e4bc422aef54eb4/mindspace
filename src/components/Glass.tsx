@@ -34,11 +34,17 @@ export function Glass({
   style,
   radius = 26,
   intensity = 45,
+  blur = true,
 }: {
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   radius?: number;
   intensity?: number;
+  /**
+   * False over content that moves every frame (the globe): a live blur is recomputed each frame
+   * there. Same look, a bit more opaque instead of blurred.
+   */
+  blur?: boolean;
 }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -48,7 +54,13 @@ export function Glass({
         style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}
         pointerEvents="none"
       >
-        <BlurView intensity={intensity} tint={colors.glassTint} style={StyleSheet.absoluteFill} />
+        {blur ? (
+          <BlurView intensity={intensity} tint={colors.glassTint} style={StyleSheet.absoluteFill} />
+        ) : (
+          <View
+            style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface, opacity: 0.6 }]}
+          />
+        )}
         <LinearGradient
           colors={colors.glass}
           locations={[0, 0.55, 1]}
@@ -161,17 +173,20 @@ export function GlassIcon({
   onPress,
   size = 46,
   label,
+  blur,
 }: {
   icon: string;
   onPress?: () => void;
   size?: number;
   label?: string;
+  blur?: boolean;
 }) {
   const { colors } = useTheme();
   return (
     <Bouncy onPress={onPress} accessibilityLabel={label}>
       <Glass
         radius={size / 2}
+        blur={blur}
         style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
       >
         <Text style={{ fontSize: size * 0.42, color: colors.ink }}>{icon}</Text>

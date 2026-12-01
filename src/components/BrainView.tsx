@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { memo, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
 import {
@@ -47,7 +48,7 @@ import { PagerContext } from '../store';
 import { TiltDriver, useTilt } from '../tilt';
 import { Brain, Item, itemRatio } from '../types';
 import { tap } from './Glass';
-import { PosterImage } from './Poster';
+import { PosterImage, wallSource } from './Poster';
 import { RoomBackdrop } from './RoomBackdrop';
 
 /**
@@ -82,6 +83,9 @@ const PINCH_WALK = 3;
 /** Where the arrival animation starts, relative to where you will end up. */
 const SPAWN = { yaw: -0.7, pitch: 0.71, dolly: -1.5 };
 const IS_WEB = Platform.OS === 'web';
+/** Rotate handle above the selected image: its size and distance from the image's top side. */
+const HANDLE = 36;
+const HANDLE_GAP = 30;
 
 /** Calls the latest version of a callback, through a function that never changes. */
 function useEvent<A extends unknown[]>(fn: ((...args: A) => void) | undefined) {
@@ -116,7 +120,7 @@ const PosterContent = memo(function PosterContent({
   item: Item;
   selected: boolean;
 }) {
-  return <PosterImage item={item} width={POSTER_W} outline={selected} gloss />;
+  return <PosterImage item={item} width={POSTER_W} outline={selected} gloss onWall />;
 });
 
 /** One image on a wall: its 4 corners are projected and the view is warped there, on the UI thread. */
@@ -285,7 +289,15 @@ export function BrainView({
     const b = brainSV.value;
     const hit = screenToWall(b, vSV.value, currentCamera(), fingerX.value, fingerY.value);
     if (!hit) return;
-    const next = clampOnWall(b, { ...c.item, wall: hit.wall, u: hit.u + c.du, v: hit.v + c.dv });
+    // The grab offset only makes sense on the face it was taken on: on another face (wall →
+    // floor…) the image centers under the finger.
+    const same = hit.wall === c.item.wall;
+    const next = clampOnWall(b, {
+      ...c.item,
+      wall: hit.wall,
+      u: hit.u + (same ? c.du : 0),
+      v: hit.v + (same ? c.dv : 0),
+    });
     const prev = dragged.value ?? c.item;
     if (next.wall !== prev.wall) scheduleOnRN(haptic, 'select'); // a little tick at each corner
     dragged.value = next;
@@ -557,6 +569,103 @@ export function BrainView({
 
   const gesture = useSimultaneousGestures(pan, pinch, rotation, tapGesture);
 
+  // ---------- Rotate handle on the selected image (Canva-style) ----------
+  /** The selected image as drawn right now (a carried / twisted copy wins). */
+  const selectedNow = () => {
+    'worklet';
+    const sel = selSV.value;
+    if (!edit || !sel) return null;
+    const d = dragged.value;
+    if (d && d.id === sel) return d;
+    const items = brainSV.value.items;
+    for (let i = 0; i < items.length; i++) if (items[i].id === sel) return items[i];
+    return null;
+  };
+  /** Where the handle sits: a little above the middle of the image's top side, on screen. */
+  const handleAt = (q: { x: number; y: number }[]) => {
+    'worklet';
+    const cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4;
+    const cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4;
+    const tx = (q[0].x + q[1].x) / 2;
+    const ty = (q[0].y + q[1].y) / 2;
+    const len = Math.max(1, Math.hypot(tx - cx, ty - cy));
+    return {
+      cx,
+      cy,
+      x: tx + ((tx - cx) / len) * HANDLE_GAP,
+      y: ty + ((ty - cy) / len) * HANDLE_GAP,
+    };
+  };
+  const handleStyle = useAnimatedStyle(() => {
+    const it = selectedNow();
+    const q = it ? posterQuad(vSV.value, drawn.value, brainSV.value, it) : null;
+    if (!q) return { opacity: 0, transform: [{ translateX: -9999 }, { translateY: 0 }] };
+    const h = handleAt(q);
+    return {
+      opacity: 1,
+      transform: [{ translateX: h.x - HANDLE / 2 }, { translateY: h.y - HANDLE / 2 }],
+    };
+  });
+  const turn = useSharedValue<{
+    item: Item;
+    cx: number;
+    cy: number;
+    a0: number;
+    fx: number;
+    fy: number;
+    snapped: boolean;
+  } | null>(null);
+  const handlePan = usePanGesture({
+    enabled: edit,
+    minDistance: 0,
+    // The room's own gestures (look, walk, select) wait: this touch is for the handle.
+    block: pager ? [pan, pinch, rotation, tapGesture, pager] : [pan, pinch, rotation, tapGesture],
+    onBegin: () => {
+      const it = selectedNow();
+      const q = it ? posterQuad(vSV.value, drawn.value, brainSV.value, it) : null;
+      if (!it || !q) return;
+      const h = handleAt(q);
+      turn.value = {
+        item: it,
+        cx: h.cx,
+        cy: h.cy,
+        a0: Math.atan2(h.y - h.cy, h.x - h.cx),
+        fx: h.x,
+        fy: h.y,
+        snapped: true,
+      };
+      scheduleOnRN(haptic, 'select');
+    },
+    onUpdate: (e) => {
+      const t = turn.value;
+      if (!t) return;
+      // The finger's angle around the image center, on screen (clockwise = clockwise on the face).
+      const a = Math.atan2(t.fy + e.translationY - t.cy, t.fx + e.translationX - t.cx);
+      let angle = (t.item.angle ?? 0) + a - t.a0;
+      angle = Math.atan2(Math.sin(angle), Math.cos(angle));
+      // Sticks to straight (0°, ±90°, 180°) within ~4°, with a tick when it lands.
+      const straight = Math.round(angle / (Math.PI / 2)) * (Math.PI / 2);
+      const snap = Math.abs(angle - straight) < 0.07;
+      if (snap) angle = straight;
+      if (snap && !t.snapped) scheduleOnRN(haptic, 'select');
+      if (snap !== t.snapped) turn.value = { ...t, snapped: snap };
+      dragged.value = clampOnWall(brainSV.value, {
+        ...t.item,
+        angle: Math.abs(angle) < 1e-6 ? 0 : angle,
+      });
+    },
+    onFinalize: () => {
+      if (!turn.value) return;
+      turn.value = null;
+      const dropped = dragged.value;
+      if (dropped) {
+        // Keep showing it there until the store has it (cleared when `brain` changes).
+        scheduleOnRN(moveItem, dropped);
+        scheduleOnRN(haptic, 'light');
+      }
+    },
+  });
+
   // ---------- Drawing ----------
   // Only the room size matters to place an image: keep the posters' input small and stable.
   const room = useMemo<Brain>(() => ({ size: brain.size, items: [] }), [brain.size]);
@@ -569,7 +678,7 @@ export function BrainView({
   );
 
   // Fetch every image of the room as soon as it opens, not when you turn to face it.
-  const uris = brain.items.map((i) => i.uri).join('\n');
+  const uris = brain.items.map(wallSource).join('\n');
   useEffect(() => {
     if (uris) prefetchImages(uris.split('\n'));
   }, [uris]);
@@ -593,6 +702,17 @@ export function BrainView({
             born={born.has(it.id)}
           />
         ))}
+        {edit && (
+          <GestureDetector gesture={handlePan}>
+            <Animated.View
+              style={[styles.handle, handleStyle]}
+              accessibilityLabel="Tourner l’image"
+              accessibilityRole="adjustable"
+            >
+              <Ionicons name="sync" size={17} color="#111111" />
+            </Animated.View>
+          </GestureDetector>
+        )}
       </View>
     </GestureDetector>
   );
@@ -600,4 +720,17 @@ export function BrainView({
 
 const styles = StyleSheet.create({
   poster: { position: 'absolute', left: 0, top: 0, transformOrigin: [0, 0, 0] },
+  handle: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: HANDLE,
+    height: HANDLE,
+    borderRadius: HANDLE / 2,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#5B7CFF',
+  },
 });

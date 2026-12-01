@@ -94,8 +94,8 @@ src/
 - [ ] `npm audit` + mises à jour de dépendances régulières
 
 **Localisation**
-- [ ] On ne lit **jamais** le GPS : l'utilisateur pose lui-même son point sur la carte
-- [ ] Le serveur arrondit / floute le point (≈ 1 km) avant de l'enregistrer
+- [x] Position lue **une seule fois**, en précision basse, sur le téléphone, **jamais enregistrée** : elle sert seulement à proposer un point dans un rayon de 5 km (≈ Paris) ; l'utilisateur pose lui-même son point (« Mon cerveau » → « Où est ton cerveau ? »), qui reste tant qu'il ne le change pas (même en voyage)
+- [ ] Le serveur arrondit / floute le point (≈ 1 km) avant de l'enregistrer *(déjà arrondi à 0,01° sur le téléphone)*
 - [ ] Option « invisible sur la carte »
 
 **Modération** (obligatoire pour l'App Store dès qu'il y a du contenu public)
@@ -133,7 +133,7 @@ src/
 
 ### Pour aller plus loin (sans menus compliqués)
 - [ ] **Pancartes texte** (quelques polices soignées)
-- [ ] **Recherche d'images intégrée** (Unsplash / Pexels, avec attribution) pour coller sans quitter l'app : l'idée de départ du « moteur de recherche dedans ». *v0 faite avec Openverse (sans clé) ; passer par une fonction serveur pour Unsplash / Pexels avec le backend*
+- [ ] **Recherche d'images intégrée** *(en pause)* (Unsplash / Pexels, avec attribution) pour coller sans quitter l'app : l'idée de départ du « moteur de recherche dedans ». *v0 faite avec Openverse (sans clé) ; passer par une fonction serveur pour Unsplash / Pexels avec le backend*
 - [ ] **Stickers / objets** simples
 - [ ] **Cadres** (passe-partout, bordure fine, sans cadre)
 - [ ] **Musique de profil** qui se lance quand on entre (l'esprit MySpace)
@@ -142,7 +142,7 @@ src/
 - [ ] Valeurs au centimètre, grille, aligner / répartir, dupliquer, verrouiller, ordre des calques
 - [ ] Découpe libre au lasso + **détourage automatique** (retirer le fond d'une photo)
 - [ ] **Plusieurs salles reliées par des portes** : le cerveau « découpé en zones » de l'idée d'origine
-- [ ] Images au sol et au plafond
+- [x] Images au sol et au plafond (toute la boîte), poignée de rotation sur l'image posée
 - [ ] Ambiances lumineuses (toujours blanc, mais lumière du matin / galerie / néon doux)
 - [ ] Liens sur une image (vers une musique, un site)
 - [ ] Vidéos sur les murs (Premium)
@@ -175,7 +175,7 @@ src/
 
 ## 7. Interface et performance
 
-- [ ] Animation de la caméra sortie de React (Reanimated ou Skia) → 60 images/s
+- [x] Animation de la caméra sortie de React (Reanimated) → 60 images/s ; Monde aussi sur le thread UI ; images gommées figées ; copies légères pour les murs (Skia : seulement si les mesures le demandent)
   - [ ] Gestes et caméra sur le thread UI (Gesture Handler 3 + Reanimated 4) : suivi 1:1, élan `withDecay`, effet élastique, pincement logarithmique, tour automatique près des bords quand on porte une image (indépendant des Hz), petit retour haptique aux coins — *code fait, à tester sur iPhone*
   - [ ] Inclinaison sur le thread UI (gravité Reanimated + filtre One-Euro + recentrage lent), coupée avec « Réduire les animations » — *code fait, à tester sur iPhone*
   - [ ] Rendu natif en Skia (salle + images dans un canvas GPU), avec recadrage libre et gomme ; le web garde les vues `matrix3d` ; panneau caché avec images/s pour comparer
@@ -191,7 +191,7 @@ src/
 
 ## 8. Qualité et outillage
 
-- [ ] Branche `main` par défaut (aujourd'hui c'est `prototype-v1`)
+- [x] Branche `main` par défaut
 - [x] ESLint + Prettier
 - [ ] Tests unitaires du moteur (projection, murs, homographie) : c'est là que les bugs seraient invisibles
 - [ ] Tests de parcours (Maestro) : créer un compte, coller une image, publier
@@ -218,7 +218,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
 - [ ] Tester sur iPhone : gestes, perspective des affiches, inclinaison, fluidité → liste des bugs
   - [x] Images lentes à charger → `expo-image` (cache), préchargement, photos réduites à l'import, apparition en fondu
   - [x] Posts mal délimités dans le feed → fond du feed gris nacré
-  - [ ] Caméra pas assez fluide → sortir la caméra de React (Reanimated + Gesture Handler)
+  - [x] Caméra pas assez fluide → sortir la caméra de React (Reanimated + Gesture Handler)
   - [x] Slider de taille qui faisait défiler toute l'app → bloque le swipe pendant qu'on le glisse
   - [x] Monde : carte plein écran façon Snap Map (bulles, noms au zoom, zoom jusqu'à la ville)
   - [x] Accueil : posts façon Insta (j'aime, commentaires, partage, enregistrer, description)
@@ -227,7 +227,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Tourner dans un post faisait changer d'onglet → swipe bloqué sauf au bord de l'écran
   - [x] Arêtes des murs plus marquées
   - [x] Recherche « ne répond pas » → pages de 20 (limite Openverse sans compte) + secours Wikimedia Commons
-  - [ ] Gomme : zoom à deux doigts pour les détails
+  - [x] Gomme : zoom à deux doigts pour les détails (×6 max, bouton « Vue entière »)
   - [x] Rotation de l'image posée (deux doigts dessus ou curseur), en plus de la rotation du recadrage
   - [x] Salles réduites (la grande = l'ancienne moyenne), anciens cerveaux mis à l'échelle
   - [x] Monde saccadé → animé seulement sur sa page (il tournait en fond 60 fois/s), une seule boucle, côtes simplifiées selon le zoom, élan
@@ -240,13 +240,13 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Images superposées dans le désordre → dessinées dans l'ordre où elles ont été collées
   - [x] Image sélectionnée qui bougeait au moindre glisser → elle ne bouge que si le doigt part dessus, suit exactement le doigt, et la caméra tourne près des bords
   - [x] Recherche : faux « bug » pendant le chargement (grille qui respire), pages chargées en chaîne puis effacées par une erreur, tiroir qui rouvrait sur le mauvais contenu
-  - [ ] Recherche « comme Google » : clé Pexels à créer (gratuite) → `.env.local` ; à passer dans une fonction serveur avec le backend
-  - [ ] Caméra sur Reanimated (calcul de la vue hors de React) si la fluidité n'est pas encore au niveau
-- [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
+  - [x] Moteur de recherche d'images intégré **mis en pause** (Openverse / Wikimedia / Pixabay pas assez beaux, Pexels fermé, Pinterest sans recherche ouverte) : retiré du tiroir. Pistes pour plus tard : coller un lien Pinterest, Unsplash, « Partager vers Mindspace » (build natif)
+  - [x] Caméra sur Reanimated (calcul de la vue hors de React) : fait par la session « optimisation fluide », fusionné
+- [x] `main` comme branche par défaut
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur
-- [ ] Passage à Expo Router
-- [ ] Décisions ouvertes (section 11)
+- [x] Passage à Expo Router : `src/app/_layout.tsx` (fournisseurs), `src/app/index.tsx` (les 3 pages), `src/app/[handle].tsx` (lien `mindspace://@pseudo` ou `/@pseudo` sur le web → ouvre le cerveau ; pseudo inconnu → accueil)
+- [x] Décisions ouvertes (section 11)
 - **Fini quand** : le prototype tourne sans bug connu sur ton iPhone et la CI est verte.
 
 ### Phase 1 — Fondations en ligne · ~3–4 semaines

@@ -18,8 +18,9 @@ import { Brain, Item, itemRatio, roomDims, Wall } from './types';
 
 export const EYE = 1.6;
 export const NEAR = 0.15;
-export const PITCH_MIN = -0.5;
-export const PITCH_MAX = 0.6;
+/** How far you can look down / up (radians, ~70°): far enough to see the floor and the ceiling. */
+export const PITCH_MIN = -1.22;
+export const PITCH_MAX = 1.22;
 /** Images are laid out at this width (local units), then warped onto the wall by a perspective matrix. */
 export const POSTER_W = 360;
 
@@ -240,38 +241,79 @@ export function roomFaces(brain: Brain) {
 
 // ---------- Images on walls ----------
 
-/** Middle of a wall at floor level, its "right" direction (when facing it) and half its length. */
+/**
+ * A face of the box as a surface to stick images on: its origin, its "right" and "up"
+ * directions as seen when facing it, the normal pointing into the room, and the range of
+ * (u, v) coordinates on it. Walls: u along the wall, v = height above the floor. Floor: u to
+ * the east, v to the north. Ceiling: u to the east, v to the south (facing north and looking
+ * up, the south side of the ceiling is the top of the screen). Always right × up = normal, so
+ * no face is seen mirrored from inside the box.
+ */
 export function wallBasis(brain: Brain, wall: Wall) {
   'worklet';
-  const { w, d } = roomDims[brain.size];
+  const { w, h, d } = roomDims[brain.size];
+  const up: V3 = [0, 1, 0];
   switch (wall) {
     case 'north':
       return {
         origin: [0, 0, -d / 2] as V3,
         right: [1, 0, 0] as V3,
+        up,
         normal: [0, 0, 1] as V3,
-        half: w / 2,
+        hu: w / 2,
+        v0: 0,
+        v1: h,
       };
     case 'east':
       return {
         origin: [w / 2, 0, 0] as V3,
         right: [0, 0, 1] as V3,
+        up,
         normal: [-1, 0, 0] as V3,
-        half: d / 2,
+        hu: d / 2,
+        v0: 0,
+        v1: h,
       };
     case 'south':
       return {
         origin: [0, 0, d / 2] as V3,
         right: [-1, 0, 0] as V3,
+        up,
         normal: [0, 0, -1] as V3,
-        half: w / 2,
+        hu: w / 2,
+        v0: 0,
+        v1: h,
       };
     case 'west':
       return {
         origin: [-w / 2, 0, 0] as V3,
         right: [0, 0, -1] as V3,
+        up,
         normal: [1, 0, 0] as V3,
-        half: d / 2,
+        hu: d / 2,
+        v0: 0,
+        v1: h,
+      };
+    case 'floor':
+      return {
+        origin: [0, 0, 0] as V3,
+        right: [1, 0, 0] as V3,
+        up: [0, 0, -1] as V3,
+        normal: [0, 1, 0] as V3,
+        hu: w / 2,
+        v0: -d / 2,
+        v1: d / 2,
+      };
+    case 'ceiling':
+    default:
+      return {
+        origin: [0, h, 0] as V3,
+        right: [1, 0, 0] as V3,
+        up: [0, 0, 1] as V3,
+        normal: [0, -1, 0] as V3,
+        hu: w / 2,
+        v0: -d / 2,
+        v1: d / 2,
       };
   }
 }
@@ -316,22 +358,44 @@ export function screenToWall(
   const zf = -Y * sp + cp;
   const dx = X * c + zf * s;
   const dz = X * s - zf * c;
-  const { w, d } = roomDims[brain.size];
-  // Distance along the ray to the wall it meets on each axis (no inner function that mutates
+  const { w, h, d } = roomDims[brain.size];
+  // Distance along the ray to the face it meets on each axis (no inner function that mutates
   // outer variables: inside a worklet it would only update its own copy of them).
   const tx = dx > 1e-6 ? (w / 2 - cam.x) / dx : dx < -1e-6 ? (-w / 2 - cam.x) / dx : Infinity;
   const tz = dz < -1e-6 ? (-d / 2 - cam.z) / dz : dz > 1e-6 ? (d / 2 - cam.z) / dz : Infinity;
-  const best = Math.min(tx > 0 ? tx : Infinity, tz > 0 ? tz : Infinity);
+  const ty = dy < -1e-6 ? -cam.y / dy : dy > 1e-6 ? (h - cam.y) / dy : Infinity;
+  const best = Math.min(tx > 0 ? tx : Infinity, tz > 0 ? tz : Infinity, ty > 0 ? ty : Infinity);
   if (!Number.isFinite(best)) return null;
-  const wall: Wall = best === tx ? (dx > 0 ? 'east' : 'west') : dz < 0 ? 'north' : 'south';
+  const wall: Wall =
+    best === ty
+      ? dy < 0
+        ? 'floor'
+        : 'ceiling'
+      : best === tx
+        ? dx > 0
+          ? 'east'
+          : 'west'
+        : dz < 0
+          ? 'north'
+          : 'south';
   const px = cam.x + dx * best;
+  const py = cam.y + dy * best;
   const pz = cam.z + dz * best;
   const b = wallBasis(brain, wall);
+  const ox = px - b.origin[0];
+  const oy = py - b.origin[1];
+  const oz = pz - b.origin[2];
   return {
     wall,
-    u: (px - b.origin[0]) * b.right[0] + (pz - b.origin[2]) * b.right[2],
-    v: cam.y + dy * best,
+    u: ox * b.right[0] + oy * b.right[1] + oz * b.right[2],
+    v: wall === 'floor' || wall === 'ceiling' ? ox * b.up[0] + oy * b.up[1] + oz * b.up[2] : py,
   };
+}
+
+/** Where the center of the view lands (new images go there: wall, floor or ceiling). */
+export function lookHit(brain: Brain, cam: Camera) {
+  'worklet';
+  return screenToWall(brain, { w: 1, h: 1, cx: 0, cy: 0, f: 1 }, cam, 0, 0);
 }
 
 /**
@@ -346,35 +410,34 @@ export function itemExtents(item: Item, size = item.size) {
   return { hw: (size / 2) * (r * c + s), hh: (size / 2) * (r * s + c) };
 }
 
-/** Keep an image fully on its wall and between floor and ceiling (tilt included). */
+/** Keep an image fully on its face of the box (tilt included). */
 export function clampOnWall(brain: Brain, item: Item): Item {
   'worklet';
-  const { h } = roomDims[brain.size];
-  const half = wallBasis(brain, item.wall).half;
-  // Size at which the tilted box exactly fills the wall's height / width.
+  const b = wallBasis(brain, item.wall);
+  // Size at which the tilted box exactly fills the face's height / width.
   const unit = itemExtents(item, 1);
   const size = clamp(
     item.size,
     0.25,
-    Math.min((h - 0.2) / (2 * unit.hh), (2 * half - 0.1) / (2 * unit.hw))
+    Math.min((b.v1 - b.v0 - 0.2) / (2 * unit.hh), (2 * b.hu - 0.1) / (2 * unit.hw))
   );
   const { hw, hh } = itemExtents(item, size);
   return {
     ...item,
     size,
-    u: clamp(item.u, -half + hw + 0.05, half - hw - 0.05),
-    v: clamp(item.v, hh + 0.05, h - hh - 0.05),
+    u: clamp(item.u, -b.hu + hw + 0.05, b.hu - hw - 0.05),
+    v: clamp(item.v, b.v0 + hh + 0.05, b.v1 - hh - 0.05),
   };
 }
 
-/** World position of the image center (a hair off the wall so it sits on top of it). */
+/** World position of the image center (a hair off its face so it sits on top of it). */
 export function itemCenter(brain: Brain, item: Item): V3 {
   'worklet';
   const b = wallBasis(brain, item.wall);
   return [
-    b.origin[0] + b.right[0] * item.u + b.normal[0] * 0.01,
-    item.v,
-    b.origin[2] + b.right[2] * item.u + b.normal[2] * 0.01,
+    b.origin[0] + b.right[0] * item.u + b.up[0] * item.v + b.normal[0] * 0.01,
+    b.origin[1] + b.right[1] * item.u + b.up[1] * item.v + b.normal[1] * 0.01,
+    b.origin[2] + b.right[2] * item.u + b.up[2] * item.v + b.normal[2] * 0.01,
   ];
 }
 
@@ -392,14 +455,16 @@ export function itemCorners(brain: Brain, item: Item, grow = 1): V3[] {
   const c = itemCenter(brain, item);
   const hh = (item.size * grow) / 2;
   const hw = hh * itemRatio(item);
-  // Tilt in the wall's plane (x along the wall, y up), clockwise when facing the wall.
+  // Tilt in the face's plane (x to its right, y to its up), clockwise when facing it.
   const ca = Math.cos(item.angle ?? 0);
   const sa = Math.sin(item.angle ?? 0);
+  const R = b.right;
+  const U = b.up;
   const at = (sx: number, sy: number): V3 => {
     'worklet';
     const x = hw * sx * ca + hh * sy * sa;
     const y = -hw * sx * sa + hh * sy * ca;
-    return [c[0] + b.right[0] * x, c[1] + y, c[2] + b.right[2] * x];
+    return [c[0] + R[0] * x + U[0] * y, c[1] + R[1] * x + U[1] * y, c[2] + R[2] * x + U[2] * y];
   };
   return [at(-1, 1), at(1, 1), at(1, -1), at(-1, -1)];
 }

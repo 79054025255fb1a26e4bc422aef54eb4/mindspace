@@ -14,7 +14,7 @@ const SIZE = 46;
  * Round settings button (top left). A device-like button: a soft grey translucent halo, a glossy
  * graphite disc and a white gear, the way Expo Go draws its round buttons.
  */
-export function SettingsButton() {
+export function SettingsButton({ blur = true }: { blur?: boolean }) {
   const [open, setOpen] = useState(false);
   const s = useRef(new Animated.Value(1)).current;
   const spring = (v: number) =>
@@ -33,7 +33,7 @@ export function SettingsButton() {
         }}
       >
         <Animated.View style={[styles.halo, { transform: [{ scale: s }] }]}>
-          <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />
+          {blur && <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />}
           <View style={styles.haloTint} />
           <View style={styles.disc}>
             <LinearGradient

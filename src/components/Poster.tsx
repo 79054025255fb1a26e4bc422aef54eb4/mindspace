@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useId, useMemo } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { ImageStyle, StyleSheet, View } from 'react-native';
 import Svg, { Defs, G, Image as SvgImage, Mask, Path, Rect } from 'react-native-svg';
 import { frameOf } from '../crop';
+import { bakeKey } from '../bake';
 import { Crop, Item, itemRatio, Stroke } from '../types';
 
 /** What you see before an image has arrived: a pale pearl, then the image fades in. */
@@ -48,31 +49,66 @@ function imageStyle(item: Item, crop: Crop, width: number, height: number): Imag
  * - erased parts: drawn in SVG with a mask, so the wall shows through the holes.
  * `crop` overrides the item's crop (the editor shows the whole picture while cropping).
  */
+/** The file to show on a wall: the light copy when there is one (≤ 1024 px). */
+export const wallSource = (item: Item) => item.wallUri ?? item.uri;
+
 export function PosterImage({
   item,
   width,
   crop = item.crop,
   gloss,
   outline,
+  onWall,
+  live,
+  onReady,
 }: {
   item: Item;
   width: number;
   crop?: Crop;
   gloss?: boolean;
   outline?: boolean;
+  /** On a wall: use the light copy. In the editor (zooming in): the full picture. */
+  onWall?: boolean;
+  /** Always draw the live mask, never the baked picture (the editor, the baker itself). */
+  live?: boolean;
+  /** Called once the picture has loaded (the baker waits for it before capturing). */
+  onReady?: () => void;
 }) {
+  const src = onWall ? wallSource(item) : item.uri;
   const height = width / itemRatio({ ...item, crop });
   const erased = !!item.erase?.length;
+  // A baked poster (see Baker) is a plain transparent PNG: shown instead of the SVG mask while
+  // it matches the current retouch and loads fine.
+  const [bakeFailed, setBakeFailed] = useState(false);
+  const baked =
+    erased && onWall && !live && !bakeFailed && item.baked?.key === bakeKey(item)
+      ? item.baked.uri
+      : null;
 
-  const pic = erased ? (
+  const pic = baked ? (
+    <Image
+      source={{ uri: baked }}
+      contentFit="fill"
+      cachePolicy="memory-disk"
+      style={{ width, height }}
+      onError={() => setBakeFailed(true)}
+    />
+  ) : erased ? (
     // Wrapped in a View so it stacks like the plain image (the web paints bare SVG under siblings).
     <View style={{ width, height }}>
-      <MaskedPicture item={item} crop={crop} width={width} height={height} />
+      <MaskedPicture
+        item={item}
+        src={src}
+        crop={crop}
+        width={width}
+        height={height}
+        onLoad={onReady}
+      />
     </View>
   ) : (
     <View style={{ width, height, overflow: 'hidden', backgroundColor: PEARL }}>
       <Image
-        source={{ uri: item.uri }}
+        source={{ uri: src }}
         contentFit="fill"
         cachePolicy="memory-disk"
         transition={IMAGE_FADE}
@@ -102,14 +138,19 @@ export function PosterImage({
 /** The picture in SVG, cut by a mask: white = visible, erase strokes in black, restore in white. */
 function MaskedPicture({
   item,
+  src,
   crop,
   width,
   height,
+  onLoad,
 }: {
   item: Item;
+  /** Same picture at any resolution: the mask works in source-image pixels (imgW × imgH). */
+  src: string;
   crop: Crop;
   width: number;
   height: number;
+  onLoad?: () => void;
 }) {
   // url(#…) breaks on the ":" React puts in ids.
   const id = `m${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -142,13 +183,14 @@ function MaskedPicture({
       </Defs>
       <G transform={place}>
         <SvgImage
-          href={{ uri: item.uri }}
+          href={{ uri: src }}
           x={0}
           y={0}
           width={imgW}
           height={imgH}
           preserveAspectRatio="none"
           mask={`url(#${id})`}
+          onLoad={onLoad}
         />
       </G>
     </Svg>

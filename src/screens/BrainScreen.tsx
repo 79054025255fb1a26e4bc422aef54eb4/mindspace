@@ -1,7 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
-  Animated,
   Platform,
+  Pressable,
   Share,
   StyleSheet,
   Text,
@@ -13,13 +14,16 @@ import { Glass, GlassButton, PrimaryButton, tap } from '../components/Glass';
 import { ImageEditor } from '../components/ImageEditor';
 import { Slider } from '../components/Slider';
 import { recenterCamera, resetCamera, useCamera } from '../camera';
-import { clamp, clampOnWall, EYE, wallHit } from '../scene';
+import { cameraFor, clampOnWall, EYE, lookHit, wallHit } from '../scene';
 import { PagerShield } from '../components/PagerShield';
 import { PagerContext, uid, useBrain } from '../store';
 import { Palette, accent, label } from '../theme';
 import { useStyles } from '../ThemeContext';
 import { FULL_CROP, Item, roomDims, roomSizes } from '../types';
+import { Baker } from '../components/Baker';
 import { ImageTray } from '../components/ImageTray';
+import { PlacePicker } from '../components/PlacePicker';
+import { makeWallCopy } from '../images';
 import { layerInfo } from '../layers';
 import { Picked } from '../photos';
 
@@ -29,7 +33,17 @@ export function BrainScreen() {
   const styles = useStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const { page } = useContext(PagerContext);
-  const { brain, setSize, addItem, updateItem, removeItem, moveLayer } = useBrain();
+  const {
+    brain,
+    setSize,
+    addItem,
+    updateItem,
+    removeItem,
+    moveLayer,
+    updateWallUri,
+    setBaked,
+    setPlace,
+  } = useBrain();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [panel, setPanel] = useState<'none' | 'size'>('none');
@@ -37,50 +51,59 @@ export function BrainScreen() {
   const cam = useCamera();
   const active = page === BRAIN_PAGE;
 
-  // Every time you enter your brain you "spawn" in it again, with a short boot message.
+  // Every time you enter your brain you "spawn" in it again (no message: removed on request).
   const [visit, setVisit] = useState(0);
-  const welcome = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!active) return;
     resetCamera(cam);
     setVisit((n) => n + 1);
-    welcome.setValue(0);
-    Animated.sequence([
-      Animated.delay(450),
-      Animated.spring(welcome, { toValue: 1, useNativeDriver: true, bounciness: 8 }),
-      Animated.delay(1500),
-      Animated.timing(welcome, { toValue: 0, duration: 350, useNativeDriver: true }),
-    ]).start();
-  }, [active, welcome]);
+  }, [active, cam]);
 
   const selected = brain.items.find((i) => i.id === selectedId) ?? null;
   const layers = selected ? layerInfo(brain.items, selected.id) : { above: 0, below: 0 };
+
+  // Images imported before wall copies existed: make theirs quietly, one at a time.
+  const upgrading = useRef(new Set<string>());
+  useEffect(() => {
+    const todo = brain.items.find(
+      (i) => !i.wallUri && i.uri.startsWith('file:') && !upgrading.current.has(i.id)
+    );
+    if (!todo) return;
+    upgrading.current.add(todo.id);
+    makeWallCopy(todo.uri).then((wallUri) => {
+      if (wallUri) updateWallUri(todo.id, wallUri);
+    });
+  }, [brain.items, updateWallUri]);
   const empty = brain.items.length === 0;
 
   // Adding an image opens the drawer (your photos, or image search); the pick goes to the editor.
   const [tray, setTray] = useState(false);
+  const [picking, setPicking] = useState(false);
   const addImage = () => setTray(true);
   const onPicked = (a: Picked) => {
     setTray(false);
     const imgW = a.width || 1000;
     const imgH = a.height || 1000;
-    // New images go on the wall right in front of where you are looking.
-    const t = { yaw: cam.yaw.value, pitch: cam.pitch.value };
-    const { wall, u } = wallHit(brain, t.yaw);
-    const { w: rw, d: rd } = roomDims[brain.size];
-    const toWall = Math.min(rw, rd) / 2;
+    // New images go where you are looking: a wall, the floor or the ceiling.
+    const camNow = cameraFor(
+      { yaw: cam.yaw.value, pitch: cam.pitch.value, dolly: cam.dolly.value },
+      { x: 0, y: 0 },
+      brain
+    );
+    const hit = lookHit(brain, camNow) ?? { ...wallHit(brain, cam.yaw.value), v: EYE };
     setEditing({
       isNew: true,
       item: clampOnWall(brain, {
         id: uid(),
         uri: a.uri,
+        wallUri: a.wallUri,
         imgW,
         imgH,
         credit: a.credit,
         crop: FULL_CROP,
-        wall,
-        u,
-        v: clamp(EYE + Math.tan(t.pitch) * toWall, 0.8, 3),
+        wall: hit.wall,
+        u: hit.u,
+        v: hit.v,
         size: 1.3,
       }),
     });
@@ -117,33 +140,28 @@ export function BrainScreen() {
       />
 
       <View style={styles.header} pointerEvents="box-none">
-        <Glass radius={20} style={styles.titleCard}>
-          <Text style={styles.title}>Mon cerveau</Text>
-          <View style={styles.metaRow}>
-            <View style={styles.dot} />
-            <Text style={label}>moi · Paris</Text>
-          </View>
-        </Glass>
+        {/* Touch it to choose where your brain is (a point around you, never your position). */}
+        <Pressable
+          onPress={() => {
+            tap('light');
+            setPicking(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Changer le lieu de mon cerveau"
+        >
+          <Glass radius={20} style={styles.titleCard}>
+            <Text style={styles.title}>Mon cerveau</Text>
+            <View style={styles.metaRow}>
+              <View style={styles.dot} />
+              <Text style={label} numberOfLines={1}>
+                {brain.place ? `moi · ${brain.place.label}` : 'Choisis ton lieu'}
+              </Text>
+              <Ionicons name="chevron-forward" size={12} color="#7A7F88" />
+            </View>
+          </Glass>
+        </Pressable>
         <GlassButton label={copied ? 'Lien copié ✓' : 'Partager'} onPress={share} />
       </View>
-
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.welcome,
-          {
-            opacity: welcome,
-            transform: [
-              { translateY: welcome.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
-            ],
-          },
-        ]}
-      >
-        <Glass radius={18} style={styles.welcomeCard}>
-          <Text style={label}>Connexion établie</Text>
-          <Text style={styles.welcomeText}>Bienvenue dans ton cerveau</Text>
-        </Glass>
-      </Animated.View>
 
       <View style={styles.bottom} pointerEvents="box-none">
         {selected ? (
@@ -152,7 +170,7 @@ export function BrainScreen() {
             <Glass style={styles.card}>
               <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
               <Text style={styles.hint}>
-                Glisse-la le long des murs · à deux doigts dessus : tourne et agrandis
+                Glisse-la sur les murs, le sol, le plafond · tourne-la avec la poignée ⟳
               </Text>
               <Slider
                 label="Taille"
@@ -257,6 +275,17 @@ export function BrainScreen() {
         )}
       </View>
 
+      {/* Retouched posters become plain pictures in the background (lighter to draw). */}
+      <Baker items={brain.items} onBaked={setBaked} />
+      <PlacePicker
+        visible={picking}
+        current={brain.place}
+        onClose={() => setPicking(false)}
+        onSave={(p) => {
+          setPlace(p);
+          setPicking(false);
+        }}
+      />
       <ImageTray visible={tray} onClose={() => setTray(false)} onPick={onPicked} />
 
       <ImageEditor
@@ -292,9 +321,6 @@ const makeStyles = (c: Palette) =>
     title: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5, color: c.ink },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: accent },
-    welcome: { position: 'absolute', top: '40%', alignSelf: 'center' },
-    welcomeCard: { paddingHorizontal: 22, paddingVertical: 14, alignItems: 'center', gap: 4 },
-    welcomeText: { fontSize: 17, fontWeight: '700', color: c.ink, letterSpacing: -0.3 },
     bottom: { position: 'absolute', left: 16, right: 16, bottom: 34, alignItems: 'center' },
     shield: { alignSelf: 'stretch', alignItems: 'center' },
     card: {

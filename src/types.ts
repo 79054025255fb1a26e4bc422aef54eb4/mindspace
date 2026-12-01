@@ -13,7 +13,8 @@ export const FULL_CROP: Crop = { x: 0, y: 0, w: 1, h: 1 };
 export type Stroke = { mode: 'erase' | 'restore'; size: number; points: number[] };
 
 /** The four walls, named as seen from the center (north = straight ahead when you arrive). */
-export type Wall = 'north' | 'east' | 'south' | 'west';
+/** The 6 faces of the box an image can be stuck on: 4 walls, the floor and the ceiling. */
+export type Wall = 'north' | 'east' | 'south' | 'west' | 'floor' | 'ceiling';
 
 /** One image stuck on a wall of a brain. */
 export type Item = {
@@ -36,6 +37,10 @@ export type Item = {
   size: number;
   /** Author + license, for images found with the image search. */
   credit?: string;
+  /** Retouched poster captured once as a transparent PNG (see Baker); `key` = what it shows. */
+  baked?: { uri: string; key: string };
+  /** Lighter copy (≤ 1024 px) shown on the walls; `uri` stays the full picture for the editor. */
+  wallUri?: string;
   /** Tilt of the poster on its wall, in radians (clockwise when facing the wall). */
   angle?: number;
 };
@@ -48,7 +53,16 @@ export type Brain = {
   items: Item[];
   /** Version of the room sizes the positions were made for (2 = the smaller rooms). */
   layout?: number;
+  /** Where this brain says it is: a point its owner chose, never their real position. */
+  place?: MyPlace;
 };
+
+/**
+ * A place chosen by its owner within ~5 km of where they were when choosing (rounded to ~1 km).
+ * It stays as long as they want (back from holidays in Korea, it still says Korea) until they
+ * choose again, e.g. for a new post.
+ */
+export type MyPlace = { lat: number; lon: number; label: string; setAt: number };
 
 /** Who can comment on a brain (set by its owner). */
 export type CommentSetting = 'public' | 'followers' | 'off';

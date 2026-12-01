@@ -5,6 +5,7 @@
     "version": "0.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "scheme": "mindspace",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
@@ -22,6 +23,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "expo-router",
       [
         "expo-media-library",
         {
@@ -30,7 +32,17 @@
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": ["photo"]
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mindspace utilise ta position approximative, une seule fois, pour te proposer des lieux autour de toi. Elle n'est jamais enregistrée : seul le point que tu choisis est gardé, arrondi à 1 km.",
+          "isIosBackgroundLocationEnabled": false
+        }
       ]
-    ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }
