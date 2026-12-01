@@ -245,7 +245,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
 - [ ] `main` comme branche par défaut (réglage du dépôt GitHub, à faire à la main)
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur
-- [ ] Passage à Expo Router
+- [x] Passage à Expo Router : `src/app/_layout.tsx` (fournisseurs), `src/app/index.tsx` (les 3 pages), `src/app/[handle].tsx` (lien `mindspace://@pseudo` ou `/@pseudo` sur le web → ouvre le cerveau ; pseudo inconnu → accueil)
 - [x] Décisions ouvertes (section 11)
 - **Fini quand** : le prototype tourne sans bug connu sur ton iPhone et la CI est verte.
 

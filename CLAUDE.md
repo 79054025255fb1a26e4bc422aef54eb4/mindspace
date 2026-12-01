@@ -39,6 +39,7 @@ Monétisation prévue : freemium, abonnement pour les vidéos.
 
 ## Stack
 - Expo (SDK 58) + React Native + TypeScript, doit tourner dans **Expo Go** (pas de module natif hors Expo Go sans en parler d'abord).
+- **Expo Router** (`src/app/`) : `_layout.tsx` = fournisseurs (gestes, thème, cerveau, social) + Stack sans en-tête ; `index.tsx` = les 3 pages côte à côte ; `[handle].tsx` = lien `/@pseudo` vers un cerveau. Les pages restent dans un pager horizontal (pas des onglets du routeur) pour garder le swipe.
 - Moteur 360° 2.5D maison dans `src/scene.ts` : caméra (yaw/pitch/dolly + inclinaison), projection, faces de la salle découpées contre le plan de la caméra (correct à tous les angles). Images sur les 6 faces : un `Item` a `wall` (`north/east/south/west/floor/ceiling`) + `u`, `v` dans le repère de la face (`wallBasis` : origine, droite, haut, normale ; toujours droite × haut = normale, donc jamais vu en miroir) ; on projette ses 4 coins et on déforme la vue de l'image avec une matrice de perspective (`quadMatrix`, homographie). Sur le web la matrice passe en `matrix3d`, sur iOS/Android en `matrix`.
 - Salle dessinée dans `src/components/RoomBackdrop.tsx` (react-native-svg animé par Reanimated), rendu + gestes dans `BrainView.tsx`.
 - Retouche des images : un `Item` garde `crop` (zone visible de la photo, en fractions, + `rot`, géométrie dans `src/crop.ts`) et `erase` (traits de gomme en pixels de la photo). Rendu partagé entre l'éditeur et la scène dans `src/components/Poster.tsx` (image simple en cache, ou SVG avec masque dès qu'il y a de la gomme).
