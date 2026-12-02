@@ -62,7 +62,18 @@ export type Brain = {
  * It stays as long as they want (back from holidays in Korea, it still says Korea) until they
  * choose again, e.g. for a new post.
  */
-export type MyPlace = { lat: number; lon: number; label: string; setAt: number };
+export type MyPlace = {
+  lat: number;
+  lon: number;
+  /** The town (and country): "Paris, France". */
+  label: string;
+  /** The place itself when the pin was put on one from the map: "Tour Eiffel". */
+  spot?: string;
+  setAt: number;
+};
+
+/** What a place is called on screen: the spot if there is one, else the town. */
+export const placeName = (p: MyPlace) => p.spot || p.label.split(',')[0];
 
 /** Who can comment on a brain (set by its owner). */
 export type CommentSetting = 'public' | 'followers' | 'off';

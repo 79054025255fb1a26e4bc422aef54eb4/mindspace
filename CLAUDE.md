@@ -53,6 +53,19 @@ Monétisation prévue : freemium, abonnement pour les vidéos.
 - Sauvegarde locale : AsyncStorage (`src/store.tsx`). Prévu : Supabase, RevenueCat.
 - UI en français.
 
+## Textes de l'interface (règle, inspirée du guide d'écriture d'Apple)
+Chaque mot doit servir. Avant d'écrire un texte, demande-toi si on peut l'enlever ; sinon, raccourcis-le.
+- **Court** : une idée par phrase, une ou deux phrases maximum par écran. Le plus important d'abord. Pas de parenthèses ni d'explications en plus.
+- **Simple** : mots de tous les jours, pas de jargon technique (« géolocalisation », « arrondi », « données cachées »…). Lire à voix haute : si ça accroche, réécrire.
+- **Boutons = un verbe** qui dit ce qui va se passer : « Choisir ce lieu », « Ajouter une image », « Réessayer ». Pas de formule mignonne (« C'est parti ! »).
+- **Tutoiement**, jamais « nous » (« Impossible de charger », pas « Nous n'arrivons pas à… »). Possessifs seulement si utiles (« Photos » plutôt que « Tes photos » quand le contexte suffit).
+- **Écran vide** : dire quoi faire + un bouton pour le faire (« Ton cerveau est vide » → « Ajouter une image »).
+- **Erreur** : près du problème, sans reproche, avec la solution (« Autorise la localisation… » + « Ouvrir Réglages »). Jamais « Oups ».
+- **Indications de geste** : « Touche », « Glisse », « Pince » (jamais « clique »). Format « Action pour résultat. » : « Glisse pour déplacer. »
+- **Réglages** : nom simple, et si besoin une phrase sur ce que fait l'option.
+- Casse de phrase partout (« Ajouter une image », pas « Ajouter Une Image »). Points de suspension « … » seulement pour un chargement ou un champ.
+- Vocabulaire fixe : **cerveau** (la salle), **image** (au mur), **photo** (dans le téléphone), **pin** / **lieu** (sur la carte), **commentaire** (jamais « livre d'or »).
+
 ## Conventions
 - Écrans dans `src/screens/`, composants dans `src/components/`, données factices dans `src/data/mock.ts`.
 - Avant de dire qu'une tâche est finie : `npx tsc --noEmit` et `npx expo export -p web` doivent passer.

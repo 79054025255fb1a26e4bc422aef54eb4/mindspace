@@ -1,3 +1,6 @@
+import * as Location from 'expo-location';
+import { GEO_LABELS } from './data/geoLabels';
+
 /**
  * Choosing "where my brain is": a point around you, never your exact position.
  * - your position is read once, at low accuracy (a few km), only on the phone, never saved;
@@ -50,5 +53,33 @@ export function placeLabel(a: {
   country?: string | null;
 }) {
   const town = a.city || a.district || a.subregion || a.region;
-  return [town, a.country].filter(Boolean).join(', ') || 'Lieu choisi';
+  return [town, a.country].filter(Boolean).join(', ') || null;
+}
+
+/** The nearest town we know (map names), when the phone cannot name a point. */
+export function nearestTown(p: { lat: number; lon: number }): string | null {
+  let best: string | null = null;
+  let bestD = 60_000;
+  for (const l of GEO_LABELS) {
+    if (l.tier === 0) continue;
+    const d = distanceM(p, l);
+    if (d < bestD) {
+      bestD = d;
+      best = l.name;
+    }
+  }
+  return best;
+}
+
+/**
+ * The town of a point ("Paris, France"): the phone's geocoder, else the nearest town we know,
+ * else null (never a made-up "Lieu choisi").
+ */
+export async function townOf(p: { lat: number; lon: number }): Promise<string | null> {
+  try {
+    const [a] = await Location.reverseGeocodeAsync({ latitude: p.lat, longitude: p.lon });
+    const name = a ? placeLabel(a) : null;
+    if (name) return name;
+  } catch {}
+  return nearestTown(p);
 }

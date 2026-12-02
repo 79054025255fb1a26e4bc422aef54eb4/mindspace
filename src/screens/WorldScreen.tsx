@@ -36,7 +36,7 @@ import { GlobeView, project, unit } from '../globe';
 import { PagerContext, useBrain } from '../store';
 import { Palette, accent, label, radius } from '../theme';
 import { useStyles, useTheme } from '../ThemeContext';
-import { Person } from '../types';
+import { Person, placeName } from '../types';
 
 const clamp = (v: number, min: number, max: number) => {
   'worklet';
@@ -85,7 +85,7 @@ export function WorldScreen() {
         ? ({
             id: 'me',
             name: 'toi',
-            place: brain.place.label,
+            place: placeName(brain.place),
             lat: brain.place.lat,
             lon: brain.place.lon,
           } as Person)
@@ -361,7 +361,7 @@ export function WorldScreen() {
 
       <View style={styles.bottom} pointerEvents="none">
         <Glass radius={999} blur={false} style={styles.privacy}>
-          <Text style={label}>Des lieux choisis · jamais la vraie position</Text>
+          <Text style={label}>Lieux choisis · jamais la vraie position</Text>
         </Glass>
       </View>
 

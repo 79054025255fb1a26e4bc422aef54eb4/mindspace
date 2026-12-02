@@ -173,9 +173,9 @@ function PhotosPage({
     return (
       <Notice
         icon="images-outline"
-        title="Parcours tes photos ici"
-        text="Autorise l'accès à tes photos pour les faire défiler pendant que tu construis. Elles restent sur ton téléphone : seules celles que tu colles au mur entrent dans ton cerveau."
-        action="Autoriser l'accès"
+        title="Tes photos"
+        text="Autorise l’accès pour les voir ici. Elles restent sur ton téléphone."
+        action="Autoriser l’accès"
         onAction={async () => {
           const a = await requestPhotoAccess();
           setAccess(a);
@@ -188,15 +188,15 @@ function PhotosPage({
     return (
       <Notice
         icon="images-outline"
-        title={access === 'denied' ? 'Accès aux photos refusé' : 'Choisis une image'}
+        title={access === 'denied' ? 'Accès aux photos désactivé' : 'Choisis une image'}
         text={
           access === 'denied'
-            ? 'Tu peux l’autoriser dans Réglages › Mindspace › Photos, ou choisir une image à la fois.'
-            : 'Sur le web, choisis une image depuis ton ordinateur.'
+            ? 'Autorise-le dans Réglages, ou choisis une image à la fois.'
+            : 'Choisis une image sur ton ordinateur.'
         }
         action="Choisir une image"
         onAction={systemPicker}
-        secondary={access === 'denied' ? 'Ouvrir les réglages' : undefined}
+        secondary={access === 'denied' ? 'Ouvrir Réglages' : undefined}
         onSecondary={() => Linking.openSettings().catch(() => {})}
       />
     );
@@ -217,13 +217,12 @@ function PhotosPage({
         access === 'limited' ? (
           <Pressable onPress={editPhotoSelection} style={styles.limited}>
             <Text style={styles.limitedText}>
-              Mindspace ne voit qu’une partie de tes photos.{' '}
-              <Text style={styles.link}>Gérer la sélection</Text>
+              Accès limité à certaines photos. <Text style={styles.link}>Modifier</Text>
             </Text>
           </Pressable>
         ) : undefined
       }
-      ListEmptyComponent={<Text style={styles.empty}>Aucune photo pour l’instant.</Text>}
+      ListEmptyComponent={<Text style={styles.empty}>Aucune photo</Text>}
       renderItem={({ item }) => (
         <TileView
           uri={item.thumb}

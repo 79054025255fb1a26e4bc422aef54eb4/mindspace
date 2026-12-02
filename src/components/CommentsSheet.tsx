@@ -54,9 +54,7 @@ export function CommentsSheet({ person, onClose }: { person: Person | null; onCl
             contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 12, gap: 14 }}
             ListEmptyComponent={
               <Text style={styles.empty}>
-                {person.commentSetting === 'off'
-                  ? 'Commentaires désactivés'
-                  : 'Aucun commentaire. Sois le premier !'}
+                {person.commentSetting === 'off' ? 'Commentaires désactivés' : 'Aucun commentaire'}
               </Text>
             }
             renderItem={({ item }) => (
@@ -76,7 +74,7 @@ export function CommentsSheet({ person, onClose }: { person: Person | null; onCl
               <TextInput
                 value={text}
                 onChangeText={setText}
-                placeholder={`Commenter le cerveau de ${person.name}…`}
+                placeholder="Ajouter un commentaire…"
                 placeholderTextColor={colors.muted}
                 style={styles.input}
                 returnKeyType="send"

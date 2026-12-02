@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { distanceM, keepInside, NEAR_YOU_M, PLACE_RADIUS_M, pinPlace, placeLabel } from '../place';
+import { distanceM, NEAR_YOU_M, PLACE_RADIUS_M, pinPlace, townOf } from '../place';
 import { label, Palette, radius } from '../theme';
 import { useStyles, useTheme } from '../ThemeContext';
 import { MyPlace } from '../types';
@@ -44,7 +44,10 @@ export function PlacePicker({
   const [status, setStatus] = useState<Status>('locating');
   const [center, setCenter] = useState<LatLon | null>(null);
   const [chosen, setChosen] = useState<LatLon | null>(null);
+  /** The town of the pin ("Paris, France"), and the place itself when one was touched. */
   const [name, setName] = useState<string | null>(null);
+  const [spot, setSpot] = useState<string | undefined>(undefined);
+  const [saving, setSaving] = useState(false);
   /** The pin was put by you (touch or drag): until then there is nothing to save. */
   const [placed, setPlaced] = useState(false);
   /** Bumped by « Réessayer ». */
@@ -84,6 +87,7 @@ export function PlacePicker({
         // but with no pin to save: you put it yourself (never your position by default).
         const keep = current && distanceM(here, current) <= PLACE_RADIUS_M;
         setChosen(keep ? { lat: current!.lat, lon: current!.lon } : here);
+        setSpot(keep ? current!.spot : undefined);
         setPlaced(!!keep);
         setStatus('ready');
       } catch {
@@ -95,26 +99,30 @@ export function PlacePicker({
     };
   }, [visible, current, attempt]);
 
-  // The name of the chosen point (after a short pause while the pin moves).
+  // The town of the pin (after a short pause while it moves).
   useEffect(() => {
-    if (!chosen) return;
+    if (!chosen || !placed) return;
     let alive = true;
+    setName(null);
     const t = setTimeout(async () => {
-      try {
-        const [a] = await Location.reverseGeocodeAsync({
-          latitude: chosen.lat,
-          longitude: chosen.lon,
-        });
-        if (alive) setName(a ? placeLabel(a) : 'Lieu choisi');
-      } catch {
-        if (alive) setName('Lieu choisi');
-      }
-    }, 400);
+      const town = await townOf(chosen);
+      if (alive) setName(town);
+    }, 300);
     return () => {
       alive = false;
       clearTimeout(t);
     };
-  }, [chosen]);
+  }, [chosen, placed]);
+
+  const save = async () => {
+    if (!chosen || !placed || saving) return;
+    tap('medium');
+    setSaving(true);
+    // Never saved without a real name: ask now if the pause above has not answered yet.
+    const town = name ?? (await townOf(chosen)) ?? 'Ville inconnue';
+    setSaving(false);
+    onSave({ ...pinPlace(chosen), label: town, spot, setAt: Date.now() });
+  };
 
   const km = center && chosen ? distanceM(center, chosen) / 1000 : 0;
   const nearYou = placed && km * 1000 < NEAR_YOU_M;
@@ -125,15 +133,12 @@ export function PlacePicker({
       <View style={st.sheet}>
         <View style={st.grip} />
         <View style={st.head}>
-          <Text style={st.title}>Où est ton cerveau ?</Text>
+          <Text style={st.title}>Ton lieu</Text>
           <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fermer">
             <Ionicons name="close" size={24} color={colors.ink} />
           </Pressable>
         </View>
-        <Text style={st.text}>
-          Pose ton pin sur un endroit qui te ressemble, jusqu’à 5 km autour de toi. Il reste là tant
-          que tu ne le changes pas, même si tu voyages.
-        </Text>
+        <Text style={st.text}>Pose un pin à moins de 5 km de toi.</Text>
 
         {status === 'ready' && center && chosen ? (
           <>
@@ -141,9 +146,10 @@ export function PlacePicker({
               center={center}
               value={chosen}
               showPin={placed}
-              onChange={(p) => {
+              onChange={(p, poi) => {
                 tap('select');
                 setChosen(p);
+                setSpot(poi);
                 setPlaced(true);
               }}
               height={Math.min(380, height * 0.42)}
@@ -153,55 +159,46 @@ export function PlacePicker({
               <View style={st.row}>
                 <Ionicons name="location" size={18} color={colors.ink} />
                 <View style={{ flex: 1 }}>
-                  <Text style={st.place}>{name ?? '…'}</Text>
-                  <Text style={label}>
-                    {km < 1
-                      ? `À ${Math.round(km * 1000)} m de toi`
-                      : `À ${km.toFixed(1).replace('.', ',')} km de toi`}
+                  <Text style={st.place} numberOfLines={1}>
+                    {spot ?? name?.split(',')[0] ?? '…'}
+                  </Text>
+                  <Text style={label} numberOfLines={1}>
+                    {[spot ? name?.split(',')[0] : null, distance(km)].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
               </View>
             ) : (
-              <Text style={st.hint}>
-                Touche la carte pour poser ton pin : un café, un parc, un lieu qui te ressemble.
-              </Text>
+              <Text style={st.hint}>Touche la carte ou un lieu.</Text>
             )}
             {nearYou && (
               <View style={st.warn}>
                 <Ionicons name="warning-outline" size={18} color={colors.ink} />
-                <Text style={st.warnText}>
-                  Ce pin est tout près de là où tu es. Tout le monde pourra le voir : ne le mets pas
-                  chez toi.
-                </Text>
+                <Text style={st.warnText}>Tout près de toi. Tout le monde verra ce pin.</Text>
               </View>
             )}
             <PrimaryButton
               big
-              label="Mettre mon cerveau ici"
+              label={saving ? '…' : 'Choisir ce lieu'}
               style={{ alignSelf: 'center', marginTop: 6, opacity: placed ? 1 : 0.4 }}
-              onPress={() => {
-                if (!placed) return;
-                tap('medium');
-                onSave({ ...pinPlace(chosen), label: name ?? 'Lieu choisi', setAt: Date.now() });
-              }}
+              onPress={save}
             />
           </>
         ) : status === 'locating' ? (
           <View style={st.notice}>
             <ActivityIndicator size="large" />
-            <Text style={st.noticeText}>Je cherche où tu es, à peu près…</Text>
+            <Text style={st.noticeText}>Localisation…</Text>
           </View>
         ) : (
           <View style={st.notice}>
             <Ionicons name="location-outline" size={30} color={colors.ink} />
             <Text style={st.noticeText}>
               {status === 'denied'
-                ? 'Mindspace a besoin de savoir à peu près où tu es pour te proposer des points autour de toi. Ta position n’est jamais enregistrée.'
-                : 'Impossible de savoir où tu es pour l’instant. Réessaie dans un moment.'}
+                ? 'Autorise la localisation pour voir les lieux autour de toi.'
+                : 'Position introuvable.'}
             </Text>
             {status === 'denied' ? (
               <Pressable onPress={() => Linking.openSettings().catch(() => {})} hitSlop={8}>
-                <Text style={st.link}>Ouvrir les réglages</Text>
+                <Text style={st.link}>Ouvrir Réglages</Text>
               </Pressable>
             ) : (
               <Pressable onPress={() => setAttempt((n) => n + 1)} hitSlop={8}>
@@ -210,13 +207,17 @@ export function PlacePicker({
             )}
           </View>
         )}
-        <Text style={[label, st.privacy]}>
-          Ta position n’est jamais enregistrée · seul ton pin est gardé, visible par tous
-        </Text>
+        <Text style={[label, st.privacy]}>Ta position n’est jamais enregistrée</Text>
       </View>
     </Modal>
   );
 }
+
+/** "À 350 m" / "À 2,4 km". */
+const distance = (km: number) => {
+  const m = Math.max(10, Math.round(km * 100) * 10);
+  return m < 1000 ? `À ${m} m` : `À ${km.toFixed(1).replace('.', ',').replace(',0', '')} km`;
+};
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
