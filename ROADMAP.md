@@ -261,7 +261,8 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Client dans l'app (`src/lib/supabase.ts`), éteint tant que `.env.local` n'existe pas
   - [ ] Créer les projets Supabase dev et prod (toi), appliquer la migration, remplir `.env.local`
 - [ ] Connexion Apple + e-mail, profil (pseudo, avatar, ville)
-  - [x] Connexion par e-mail avec un code à 6 chiffres (sans mot de passe), pseudo, déconnexion, suppression du compte : Paramètres → Compte (`src/lib/auth.tsx`, `src/components/AccountCard.tsx`)
+  - [x] Connexion par e-mail avec un lien magique (sans mot de passe) qui rouvre l'app, pseudo, déconnexion, suppression du compte : Paramètres → Compte (`src/lib/auth.tsx`, `src/components/AccountCard.tsx`, retour sur `src/app/auth.tsx`)
+  - [ ] Code à 6 chiffres à la place du lien : demande notre propre service d'envoi d'e-mails (SMTP, ex. Resend / Brevo) car l'offre gratuite de Supabase interdit de modifier l'e-mail ; ça lèvera aussi la limite de 2 e-mails par heure
   - [ ] Connexion Apple (compte Apple Developer + build de développement)
   - [ ] Avatar
 - [ ] Upload d'images (redimension, suppression EXIF, miniatures)

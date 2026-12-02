@@ -1,9 +1,13 @@
 /**
- * The account: sign in with a 6-digit code sent by e-mail (no password), the profile (pseudo),
- * sign out, delete the account. Without Supabase configured (no .env.local) there is no
+ * The account: sign in with a link sent by e-mail (no password), the profile (pseudo), sign
+ * out, delete the account. The link opens the app (exp://… in Expo Go, mindspace://… later)
+ * with the session in the URL. (A 6-digit code would be nicer, but Supabase's free e-mail
+ * service does not let us change the e-mail: back to the code once we have our own sender.) Without Supabase configured (no .env.local) there is no
  * account and the app stays local: `available` is false.
  */
 import type { Session } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 
@@ -15,8 +19,10 @@ type Auth = {
   ready: boolean;
   session: Session | null;
   profile: Profile | null;
-  /** Sends the code. Returns an error message to show, or null. */
-  sendCode: (email: string) => Promise<string | null>;
+  /** Sends the sign-in link. Returns an error message to show, or null. */
+  sendLink: (email: string) => Promise<string | null>;
+  /** A problem with the link that was just opened (expired…), to show in the account card. */
+  linkError: string | null;
   verifyCode: (email: string, code: string) => Promise<string | null>;
   setHandle: (handle: string) => Promise<string | null>;
   signOut: () => Promise<void>;
@@ -48,6 +54,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(!supabase);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  // The e-mail link coming back into the app: its URL carries the session (or an error).
+  const url = Linking.useLinkingURL();
+  useEffect(() => {
+    if (!supabase || !url || Platform.OS === 'web') return;
+    const params = new URLSearchParams(
+      [url.split('#')[1], url.split('?')[1]?.split('#')[0]].filter(Boolean).join('&')
+    );
+    const access = params.get('access_token');
+    const refresh = params.get('refresh_token');
+    const code = params.get('code');
+    if (params.get('error_description')) setLinkError('Lien expiré. Demande un nouveau lien.');
+    else if (access && refresh)
+      supabase.auth
+        .setSession({ access_token: access, refresh_token: refresh })
+        .then(({ error }) => setLinkError(say(error)));
+    else if (code)
+      supabase.auth.exchangeCodeForSession(code).then(({ error }) => setLinkError(say(error)));
+  }, [url]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -86,11 +112,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ready,
       session,
       profile,
-      sendCode: async (email) => {
+      linkError,
+      sendLink: async (email) => {
         if (!supabase) return null;
+        setLinkError(null);
         const { error } = await supabase.auth.signInWithOtp({
           email: email.trim(),
-          options: { shouldCreateUser: true },
+          options: {
+            shouldCreateUser: true,
+            // Back into this app: Expo Go's exp://… address now, mindspace://auth in a build.
+            emailRedirectTo:
+              Platform.OS === 'web' ? `${window.location.origin}/auth` : Linking.createURL('auth'),
+          },
         });
         return say(error);
       },
@@ -127,7 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return null;
       },
     }),
-    [ready, session, profile, uid]
+    [ready, session, profile, uid, linkError]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

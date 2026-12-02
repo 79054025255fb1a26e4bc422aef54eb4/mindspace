@@ -15,7 +15,7 @@ import { useStyles, useTheme } from '../ThemeContext';
 import { GlassButton, PrimaryButton, tap } from './Glass';
 
 /**
- * The account, in the settings: sign in with a code received by e-mail, choose a pseudo,
+ * The account, in the settings: sign in with a link received by e-mail, choose a pseudo,
  * sign out, delete the account. Short texts (CLAUDE.md, « Textes de l'interface »).
  */
 export function AccountCard() {
@@ -23,8 +23,7 @@ export function AccountCard() {
   const { colors } = useTheme();
   const st = useStyles(makeStyles);
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [step, setStep] = useState<'email' | 'sent'>('email');
   const [handle, setHandle] = useState('');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -75,8 +74,8 @@ export function AccountCard() {
             onSubmitEditing: () =>
               validEmail &&
               run(
-                () => auth.sendCode(email),
-                () => setStep('code')
+                () => auth.sendLink(email),
+                () => setStep('sent')
               ),
           })}
           {feedback}
@@ -86,52 +85,35 @@ export function AccountCard() {
             onPress={() =>
               validEmail &&
               run(
-                () => auth.sendCode(email),
-                () => setStep('code')
+                () => auth.sendLink(email),
+                () => setStep('sent')
               )
             }
           />
         </View>
       );
-    const validCode = /^\d{6,8}$/.test(code.trim());
-    const verify = () => validCode && run(() => auth.verifyCode(email, code));
     return (
       <View style={st.box}>
-        <Text style={st.title}>Code envoyé à {email.trim()}.</Text>
-        {input({
-          value: code,
-          onChangeText: (t) => setCode(t.replace(/\D/g, '')),
-          placeholder: '123456',
-          keyboardType: 'number-pad',
-          autoComplete: 'one-time-code',
-          textContentType: 'oneTimeCode',
-          maxLength: 8,
-          returnKeyType: 'done',
-          onSubmitEditing: verify,
-        })}
+        <Text style={st.title}>Lien envoyé à {email.trim()}.</Text>
+        <Text style={st.note}>Ouvre-le sur ce téléphone.</Text>
+        {auth.linkError && <Text style={st.error}>{auth.linkError}</Text>}
         {feedback}
-        <PrimaryButton
-          label={busy ? '…' : 'Se connecter'}
-          style={{ alignSelf: 'center', opacity: validCode ? 1 : 0.4 }}
-          onPress={verify}
-        />
         <View style={st.links}>
           <Pressable
             hitSlop={8}
             onPress={() =>
               run(
-                () => auth.sendCode(email),
-                () => setNotice('Nouveau code envoyé.')
+                () => auth.sendLink(email),
+                () => setNotice('Nouveau lien envoyé.')
               )
             }
           >
-            <Text style={st.link}>Renvoyer le code</Text>
+            <Text style={st.link}>Renvoyer le lien</Text>
           </Pressable>
           <Pressable
             hitSlop={8}
             onPress={() => {
               setStep('email');
-              setCode('');
               setError(null);
             }}
           >
