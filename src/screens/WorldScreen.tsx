@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -21,6 +21,14 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { BrainPost } from '../components/BrainPost';
 import { BrainViewer } from '../components/BrainViewer';
+import {
+  CityMap,
+  CityMapHandle,
+  CityView,
+  HANDOFF_LEVEL,
+  HAS_CITY_MAP,
+  radiusForLevel,
+} from '../components/CityMap';
 import { Glass, GlassIcon, tap } from '../components/Glass';
 import { people } from '../data/mock';
 import { GlobeCanvas } from '../components/GlobeCanvas';
@@ -28,16 +36,20 @@ import { GlobeView, project, unit } from '../globe';
 import { PagerContext, useBrain } from '../store';
 import { Palette, accent, label, radius } from '../theme';
 import { useStyles, useTheme } from '../ThemeContext';
-import { Person } from '../types';
+import { Person, placeName } from '../types';
 
 const clamp = (v: number, min: number, max: number) => {
   'worklet';
   return Math.min(max, Math.max(min, v));
 };
 
-/** Zoom limits: < 1 shows the whole globe, high values feel like a flat city map. */
+/**
+ * Zoom limits: < 1 shows the whole globe. On phones the globe hands over to a real street map
+ * (CityMap) at about a country on screen; on the web it zooms on by itself up to ZOOM_MAX.
+ */
 const ZOOM_MIN = 0.6;
 const ZOOM_MAX = 12;
+const RAD = Math.PI / 180;
 /** A strip on the right edge keeps the swipe to the next page working (the map takes the rest). */
 const EDGE = 28;
 /** Idle spin, degrees per millisecond (slower when zoomed in). */
@@ -63,6 +75,9 @@ export function WorldScreen() {
   const cy = height / 2 + 30;
   const visible = page === 0;
   const [selected, setSelected] = useState<Person | null>(null);
+  /** The street map, when zoomed in past the globe (phones only). */
+  const [city, setCity] = useState<CityView | null>(null);
+  const cityRef = useRef<CityMapHandle>(null);
   const { brain } = useBrain();
   const me = useMemo<Person | null>(
     () =>
@@ -70,7 +85,7 @@ export function WorldScreen() {
         ? ({
             id: 'me',
             name: 'toi',
-            place: brain.place.label,
+            place: placeName(brain.place),
             lat: brain.place.lat,
             lon: brain.place.lon,
           } as Person)
@@ -122,12 +137,50 @@ export function WorldScreen() {
     lon0.value -= ((f.timeSincePreviousFrame ?? 16) * IDLE) / zoom.value;
   }, false);
   useEffect(() => {
-    idleOff.value = !!selected;
-  }, [selected, idleOff]);
+    idleOff.value = !!selected || !!city;
+  }, [selected, city, idleOff]);
   useEffect(() => {
     frame.setActive(visible);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
+  /** Globe zoom where the street map takes over, for the latitude facing you. */
+  const handoffZoom = (lat: number) => {
+    'worklet';
+    return HAS_CITY_MAP ? radiusForLevel(HANDOFF_LEVEL, lat) / baseR : ZOOM_MAX;
+  };
+  /** Set while the map is coming or shown, so the hand-over is asked only once. */
+  const entering = useSharedValue(false);
+  const enterCity = () => {
+    const lat = lat0.value;
+    let lon = lon0.value % 360;
+    if (lon > 180) lon -= 360;
+    if (lon < -180) lon += 360;
+    const r = baseR * zoom.value;
+    setCity({ lat, lon, lonDelta: width / (r * Math.cos(lat * RAD)) / RAD });
+  };
+  const leaveCity = (v: CityView) => {
+    // The globe comes back at the place and scale the map was showing.
+    let lon = v.lon;
+    while (lon - lon0.value > 180) lon -= 360;
+    while (lon - lon0.value < -180) lon += 360;
+    const r = width / (v.lonDelta * RAD) / Math.cos(v.lat * RAD);
+    lon0.value = lon;
+    lat0.value = clamp(v.lat, -85, 85);
+    zoom.value = clamp(r / baseR, ZOOM_MIN, handoffZoom(v.lat) * 0.85);
+    goal.value = { lon, lat: lat0.value, zoom: zoom.value, dirty: false };
+    setTimeout(() => {
+      setCity(null);
+      entering.value = false;
+    }, 230);
+  };
+  /** Zoomed in up to the hand-over: open the street map (once). */
+  const reachHandoff = () => {
+    'worklet';
+    if (entering.value) return;
+    entering.value = true;
+    scheduleOnRN(enterCity);
+  };
+
   /** Records what the fingers want; drawn at the next frame. */
   const want = (lon: number, lat: number, z: number) => {
     'worklet';
@@ -190,11 +243,11 @@ export function WorldScreen() {
     },
     onUpdate: (e) => {
       const g = goal.value;
-      want(
-        g.dirty ? g.lon : lon0.value,
-        g.dirty ? g.lat : lat0.value,
-        clamp(start.value.zoom * e.scale, ZOOM_MIN, ZOOM_MAX)
-      );
+      const lat = g.dirty ? g.lat : lat0.value;
+      const top = handoffZoom(lat);
+      const z = clamp(start.value.zoom * e.scale, ZOOM_MIN, top);
+      want(g.dirty ? g.lon : lon0.value, lat, z);
+      if (HAS_CITY_MAP && z >= top) reachHandoff();
     },
     onFinalize: () => {
       touching.value = false;
@@ -204,7 +257,15 @@ export function WorldScreen() {
 
   const zoomBy = (f: number) => {
     tap('light');
-    zoom.value = withTiming(clamp(zoom.value * f, ZOOM_MIN, ZOOM_MAX), { duration: 280 });
+    if (city) {
+      cityRef.current?.zoomBy(f);
+      return;
+    }
+    const top = handoffZoom(lat0.value);
+    const z = clamp(zoom.value * f, ZOOM_MIN, top);
+    zoom.value = withTiming(z, { duration: 280 }, (done) => {
+      if (done && HAS_CITY_MAP && z >= top) reachHandoff();
+    });
   };
 
   /** Spin the globe so the person is centered, zoom in, then open their head. */
@@ -263,6 +324,28 @@ export function WorldScreen() {
         </View>
       </GestureDetector>
 
+      {city && (
+        <>
+          <CityMap
+            ref={cityRef}
+            start={city}
+            width={width}
+            height={height}
+            dark={colors.dark}
+            people={me ? [...people, me] : people}
+            meId={me?.id}
+            pager={pager}
+            onPick={(p) => {
+              tap('select');
+              if (p.id !== me?.id) setSelected(p);
+            }}
+            onLeave={leaveCity}
+          />
+          {/* The right edge stays for the swipe to the feed. */}
+          <View style={styles.edge} />
+        </>
+      )}
+
       <View style={styles.top} pointerEvents="box-none">
         <Glass radius={999} blur={false} style={styles.chip}>
           <View style={styles.liveDot} />
@@ -278,7 +361,7 @@ export function WorldScreen() {
 
       <View style={styles.bottom} pointerEvents="none">
         <Glass radius={999} blur={false} style={styles.privacy}>
-          <Text style={label}>Lieux approximatifs · jamais de position exacte</Text>
+          <Text style={label}>Lieux choisis · jamais la vraie position</Text>
         </Glass>
       </View>
 
@@ -373,6 +456,7 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     screen: { backgroundColor: c.bg, overflow: 'hidden' },
     top: { position: 'absolute', top: 104, left: 0, right: 0, alignItems: 'center' },
+    edge: { position: 'absolute', top: 0, bottom: 0, right: 0, width: EDGE },
     chip: {
       flexDirection: 'row',
       alignItems: 'center',

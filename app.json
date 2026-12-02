@@ -27,7 +27,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Mindspace affiche tes photos pour que tu choisisses celles à coller aux murs de ton cerveau. Elles restent sur ton téléphone.",
+          "photosPermission": "Mindspace affiche tes photos pour que tu les colles aux murs de ton cerveau. Elles restent sur ton téléphone.",
           "savePhotosPermission": false,
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": ["photo"]
@@ -36,7 +36,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Mindspace utilise ta position approximative, une seule fois, pour te proposer des lieux autour de toi. Elle n'est jamais enregistrée : seul le point que tu choisis est gardé, arrondi à 1 km.",
+          "locationWhenInUsePermission": "Mindspace utilise ta position pour te montrer les lieux autour de toi. Elle n'est jamais enregistrée.",
           "isIosBackgroundLocationEnabled": false
         }
       ]

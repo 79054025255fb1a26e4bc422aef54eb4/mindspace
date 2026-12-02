@@ -54,15 +54,12 @@ export function PhotoAccessIntro() {
             <Ionicons name="images" size={30} color={colors.ink} />
           </View>
         </View>
-        <Text style={label}>Mindspace · Bienvenue</Text>
-        <Text style={styles.title}>Ton cerveau se construit avec tes images</Text>
-        <Text style={styles.text}>
-          Autorise l’accès à tes photos pour les faire défiler pendant que tu construis. Elles
-          restent sur ton téléphone : seules celles que tu colles au mur entrent dans ton cerveau.
-        </Text>
+        <Text style={label}>Bienvenue</Text>
+        <Text style={styles.title}>Remplis ton cerveau avec tes photos</Text>
+        <Text style={styles.text}>Elles restent sur ton téléphone.</Text>
         <PrimaryButton
           big
-          label="Autoriser l’accès aux photos"
+          label="Autoriser l’accès"
           style={{ marginTop: 28 }}
           onPress={async () => {
             await requestPhotoAccess();

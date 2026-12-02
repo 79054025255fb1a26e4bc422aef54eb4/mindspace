@@ -11,7 +11,10 @@ export type PlaceMapProps = {
   center: LatLon;
   /** The point you are choosing (always inside the circle). */
   value: LatLon;
-  onChange: (p: LatLon) => void;
+  /** `spot`: the name of the place when one was touched on the map (a café, a monument). */
+  onChange: (p: LatLon, spot?: string) => void;
+  /** False until you put the pin yourself (it is never put on your position for you). */
+  showPin?: boolean;
   height: number;
   width: number;
 };
@@ -21,7 +24,7 @@ export type PlaceMapProps = {
  * pin you drag, or touch the map to put it there. The pin can never leave the circle.
  */
 export function PlaceMap(props: PlaceMapProps) {
-  const { center, value, onChange, height, width } = props;
+  const { center, value, onChange, showPin = true, height, width } = props;
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   // A map that has not shown anything after a few seconds (no network, no map service…): the
@@ -35,8 +38,12 @@ export function PlaceMap(props: PlaceMapProps) {
   // Wide enough to show the whole circle with a margin.
   const latDelta = (PLACE_RADIUS_M * 2.6) / 110_574;
   const lonDelta = latDelta / Math.max(0.2, Math.cos((center.lat * Math.PI) / 180));
-  const set = (c: { latitude: number; longitude: number }) =>
-    onChange(keepInside(center, { lat: c.latitude, lon: c.longitude }));
+  const set = (c: { latitude: number; longitude: number }, spot?: string) => {
+    const p = { lat: c.latitude, lon: c.longitude };
+    const inside = keepInside(center, p);
+    // A place outside the circle: the pin stops at the edge, so it is not that place any more.
+    onChange(inside, inside === p ? spot : undefined);
+  };
   return (
     <MapView
       // An explicit size: a map created with a width of 0 can stay blank.
@@ -49,10 +56,15 @@ export function PlaceMap(props: PlaceMapProps) {
         longitudeDelta: lonDelta,
       }}
       showsUserLocation={false}
-      showsPointsOfInterests={false}
+      // Places help choose a spot that means something (a café, a park, a monument).
+      showsPointsOfInterests
       rotateEnabled={false}
       pitchEnabled={false}
       onPress={(e) => set(e.nativeEvent.coordinate)}
+      // A place touched on the map: the pin goes there and takes its name.
+      onPoiClick={(e) =>
+        set(e.nativeEvent.coordinate, e.nativeEvent.name?.split('\n')[0].trim() || undefined)
+      }
     >
       <Circle
         center={{ latitude: center.lat, longitude: center.lon }}
@@ -61,12 +73,14 @@ export function PlaceMap(props: PlaceMapProps) {
         strokeWidth={2}
         fillColor="rgba(91,124,255,0.10)"
       />
-      <Marker
-        coordinate={{ latitude: value.lat, longitude: value.lon }}
-        draggable
-        pinColor={accent}
-        onDragEnd={(e) => set(e.nativeEvent.coordinate)}
-      />
+      {showPin && (
+        <Marker
+          coordinate={{ latitude: value.lat, longitude: value.lon }}
+          draggable
+          pinColor={accent}
+          onDragEnd={(e) => set(e.nativeEvent.coordinate)}
+        />
+      )}
     </MapView>
   );
 }

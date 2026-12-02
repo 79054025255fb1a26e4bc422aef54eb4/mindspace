@@ -105,10 +105,10 @@ export function ImageEditor({
 
         <Text style={[caption, styles.hint]}>
           {tool === 'crop'
-            ? 'Tire les encoches pour recadrer · glisse le cadre pour le déplacer'
+            ? 'Tire les bords pour recadrer.'
             : brushMode === 'erase'
-              ? 'Passe le doigt pour effacer · pince pour zoomer'
-              : 'Passe le doigt pour faire revenir l’image · pince pour zoomer'}
+              ? 'Passe le doigt pour effacer. Pince pour zoomer.'
+              : 'Passe le doigt pour restaurer. Pince pour zoomer.'}
         </Text>
         {!!draft.credit && <Text style={[label, styles.credit]}>{draft.credit}</Text>}
 

@@ -32,6 +32,7 @@ import {
   cameraFor,
   clamp,
   clampOnWall,
+  snapToEdges,
   inQuad,
   PITCH_MAX,
   PITCH_MIN,
@@ -72,8 +73,12 @@ const PAGE_EDGE = 32;
 /** How far (px) an edge drag goes before deciding, and the speed (px/ms) that means "next page". */
 const EDGE_DECIDE = 14;
 const EDGE_SPEED = 0.45;
-/** While carrying an image, this close to a side the camera turns (faster near the edge). */
-const CARRY_EDGE = 70;
+/**
+ * While carrying an image, this close to a side the camera turns (faster near the edge), once
+ * the finger has stayed there CARRY_WAIT ms: a quick move to the side (into a corner) does not.
+ */
+const CARRY_EDGE = 56;
+const CARRY_WAIT = 350;
 /** Radians per second at the very edge. */
 const CARRY_SPEED = 1.3;
 /** Spin keeps going after a fling and slows down like an iOS list. Per millisecond. */
@@ -108,6 +113,8 @@ type Props = {
   onSelect?: (id: string | null) => void;
   onMoveItem?: (item: Item) => void;
   onPress?: () => void;
+  /** Feed only: a double tap (like a photo on Instagram). The single tap then waits a moment. */
+  onDoubleTap?: (x: number, y: number) => void;
   /** Lets a parent drive or read the camera (zoom buttons, placing new images where you look). */
   camera?: CameraValues;
 };
@@ -186,6 +193,7 @@ export function BrainView({
   onSelect,
   onMoveItem,
   onPress,
+  onDoubleTap,
   camera,
 }: Props) {
   const { gesture: pager } = useContext(PagerContext);
@@ -256,6 +264,7 @@ export function BrainView({
 
   // ---------- Callbacks back to React (only on discrete events, never per frame) ----------
   const press = useEvent(onPress);
+  const doublePress = useEvent(onDoubleTap);
   const select = useEvent(onSelect);
   const moveItem = useEvent(onMoveItem);
   const haptic = useCallback((kind: 'light' | 'select') => tap(kind), []);
@@ -292,26 +301,43 @@ export function BrainView({
     // The grab offset only makes sense on the face it was taken on: on another face (wall →
     // floor…) the image centers under the finger.
     const same = hit.wall === c.item.wall;
-    const next = clampOnWall(b, {
+    const free = clampOnWall(b, {
       ...c.item,
       wall: hit.wall,
       u: hit.u + (same ? c.du : 0),
       v: hit.v + (same ? c.dv : 0),
     });
+    const next = snapToEdges(b, free);
     const prev = dragged.value ?? c.item;
-    if (next.wall !== prev.wall) scheduleOnRN(haptic, 'select'); // a little tick at each corner
+    // A little tick at each corner crossed, and when the magnet pulls it against a side.
+    const stuck = (it: Item) => it.u !== free.u || it.v !== free.v;
+    if (next.wall !== prev.wall || (next !== free && prev.wall === next.wall && !stuck(prev)))
+      scheduleOnRN(haptic, 'select');
     dragged.value = next;
   };
 
   // Near a side while carrying, the camera turns gently towards it (time-based: same at 60/120 Hz).
+  /** How long (ms) the carrying finger has been near a side. */
+  const edgeDwell = useSharedValue(0);
   const edgeTurn = useFrameCallback((f) => {
-    if (!carried.value) return;
+    if (!carried.value) {
+      edgeDwell.value = 0;
+      return;
+    }
     const x = fingerX.value;
     const w = vSV.value.w;
     const edge =
       x < CARRY_EDGE ? -(1 - x / CARRY_EDGE) : x > w - CARRY_EDGE ? 1 - (w - x) / CARRY_EDGE : 0;
-    if (edge === 0) return;
-    cam.yaw.value += (CARRY_SPEED * edge * (f.timeSincePreviousFrame ?? 16)) / 1000;
+    const dt = f.timeSincePreviousFrame ?? 16;
+    if (edge === 0) {
+      edgeDwell.value = 0;
+      return;
+    }
+    edgeDwell.value += dt;
+    // Starts gently once the finger has waited there, then reaches full speed.
+    const ramp = Math.min(1, Math.max(0, (edgeDwell.value - CARRY_WAIT) / 400));
+    if (ramp === 0) return;
+    cam.yaw.value += (CARRY_SPEED * edge * ramp * dt) / 1000;
     carry();
   }, false);
   useEffect(() => {
@@ -555,8 +581,18 @@ export function BrainView({
     onFinalize: endTwoFingers,
   });
 
+  const doubleTap = useTapGesture({
+    numberOfTaps: 2,
+    maxDistance: 20,
+    enabled: feed && !!onDoubleTap,
+    onActivate: (e) => {
+      scheduleOnRN(doublePress, e.x, e.y);
+    },
+  });
+
   const tapGesture = useTapGesture({
     maxDistance: 10,
+    requireToFail: feed && onDoubleTap ? doubleTap : undefined,
     onActivate: (e) => {
       if (feed) scheduleOnRN(press);
       else if (edit) {
@@ -567,7 +603,7 @@ export function BrainView({
     },
   });
 
-  const gesture = useSimultaneousGestures(pan, pinch, rotation, tapGesture);
+  const gesture = useSimultaneousGestures(pan, pinch, rotation, tapGesture, doubleTap);
 
   // ---------- Rotate handle on the selected image (Canva-style) ----------
   /** The selected image as drawn right now (a carried / twisted copy wins). */

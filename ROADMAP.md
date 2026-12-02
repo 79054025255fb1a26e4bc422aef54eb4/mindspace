@@ -65,7 +65,7 @@ src/
 
 | Table | Contenu |
 |---|---|
-| `profiles` | pseudo (unique), nom, avatar, ville affichée, point choisi sur la carte (approximatif), statut, privé/public |
+| `profiles` | pseudo (unique), nom, avatar, ville affichée, pin choisi sur la carte (posé par l'utilisateur, jamais sa position), statut, privé/public |
 | `brains` | propriétaire, titre, taille de salle, statut (**brouillon** / **publié**), date de publication, miniature, réglage des commentaires. **Un seul cerveau publié par personne** (contrainte en base), un nombre limité de brouillons |
 | `brain_items` | cerveau, image, mur, position, hauteur, taille, format, découpe, recadrage, ordre, type (image / texte / sticker) |
 | `assets` | fichiers uploadés : chemin, dimensions, miniature, blurhash, statut de modération |
@@ -95,7 +95,8 @@ src/
 
 **Localisation**
 - [x] Position lue **une seule fois**, en précision basse, sur le téléphone, **jamais enregistrée** : elle sert seulement à proposer un point dans un rayon de 5 km (≈ Paris) ; l'utilisateur pose lui-même son point (« Mon cerveau » → « Où est ton cerveau ? »), qui reste tant qu'il ne le change pas (même en voyage)
-- [ ] Le serveur arrondit / floute le point (≈ 1 km) avant de l'enregistrer *(déjà arrondi à 0,01° sur le téléphone)*
+- [x] **Pin exact (décidé)** : le pin reste pile où on le pose (un lieu iconique, un café, un parc), plus d'arrondi à 1 km. Garde-fous : il n'est jamais posé à sa place sur sa position (il faut toucher la carte), et un avertissement s'affiche s'il est à moins de 300 m de là où on est (« ne le mets pas chez toi »)
+- [ ] Côté serveur : refuser un pin posé exactement sur la position lue (pas possible tant que la position ne quitte pas le téléphone : à revoir avec Supabase)
 - [ ] Option « invisible sur la carte »
 
 **Modération** (obligatoire pour l'App Store dès qu'il y a du contenu public)
@@ -146,6 +147,7 @@ src/
 - [ ] Ambiances lumineuses (toujours blanc, mais lumière du matin / galerie / néon doux)
 - [ ] Liens sur une image (vers une musique, un site)
 - [ ] Vidéos sur les murs (Premium)
+- [ ] **Mode avancé / relief** (idée du test iPhone) : au premier lancement on choisit « mode simple » ou « mode avancé » (changeable dans les paramètres). En mode avancé, les images ne sont plus seulement collées aux murs : on les déplace dans l'espace comme dans un éditeur 3D (style Roblox Studio), avec un outil de profondeur pour les décoller du mur et créer du relief. Demande de faire évoluer le moteur 2.5D (images à une distance du mur, tri par profondeur)
 
 ### Rejouer souvent
 - [ ] **Thème de la semaine** (« ta chambre à 15 ans », « ton été ») : une raison de revenir créer
@@ -242,6 +244,9 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Recherche : faux « bug » pendant le chargement (grille qui respire), pages chargées en chaîne puis effacées par une erreur, tiroir qui rouvrait sur le mauvais contenu
   - [x] Moteur de recherche d'images intégré **mis en pause** (Openverse / Wikimedia / Pixabay pas assez beaux, Pexels fermé, Pinterest sans recherche ouverte) : retiré du tiroir. Pistes pour plus tard : coller un lien Pinterest, Unsplash, « Partager vers Mindspace » (build natif)
   - [x] Caméra sur Reanimated (calcul de la vue hors de React) : fait par la session « optimisation fluide », fusionné
+  - [x] Retours du test iPhone après Expo Router : double tap sur une publication = j'aime (gros cœur qui apparaît là où on tape, ne retire jamais le j'aime) ; coins de la salle accessibles (aimant qui colle l'image contre les bords à moins de 12 cm, et la caméra ne tourne plus dès qu'on approche le doigt du bord de l'écran : il faut y rester 0,35 s) ; carte plus détaillée (côtes au 1:50 m, frontières des pays qui apparaissent en zoomant, noms des pays puis des grandes villes puis d'autres villes)
+  - [x] Zoomer jusqu'aux rues : passé l'échelle d'un pays, le globe laisse la place à une vraie carte (Apple Plans / Google Maps, avec les bulles des gens) ; on dézoome pour retrouver le globe
+  - [x] Nom du lieu dans « Mon cerveau » (plus de « Lieu choisi ») : nom du lieu touché sur la carte (« Tour Eiffel ») ou de la ville, retrouvé aussi pour les anciens pins ; règle d'écriture façon Apple dans `CLAUDE.md` et tous les textes raccourcis
 - [x] `main` comme branche par défaut
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
 - [ ] Tests unitaires du moteur
@@ -273,12 +278,13 @@ Durées indicatives à quelques heures par semaine avec Claude.
 - **Fini quand** : 30 bêta-testeurs s'abonnent entre eux et aucun contenu signalé ne reste en ligne plus de 24 h.
 
 ### Phase 4 — Le monde · ~2 semaines
-- [ ] Choisir son point (approximatif, floute côté serveur, option invisible)
+- [ ] Choisir son pin (exact, avertissement près de chez soi, option invisible)
 - [ ] Vrais cerveaux sur le globe, regroupés quand ils sont nombreux
 - **Fini quand** : je trouve des cerveaux près de chez moi sans que personne ne puisse deviner son adresse.
 
 ### Phase 5 — Outils avancés · ~4–6 semaines
 - [ ] Mode précis, découpe au lasso, détourage
+- [ ] Mode avancé avec relief (images décollées des murs, outil de profondeur), proposé au premier lancement
 - [ ] Plusieurs salles + portes, stickers, cadres, recherche d'images intégrée, musique
 - **Fini quand** : les testeurs les plus créatifs font des cerveaux qu'on n'avait pas imaginés.
 

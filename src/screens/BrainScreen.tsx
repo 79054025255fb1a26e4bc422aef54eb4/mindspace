@@ -19,7 +19,8 @@ import { PagerShield } from '../components/PagerShield';
 import { PagerContext, uid, useBrain } from '../store';
 import { Palette, accent, label } from '../theme';
 import { useStyles } from '../ThemeContext';
-import { FULL_CROP, Item, roomDims, roomSizes } from '../types';
+import { FULL_CROP, Item, placeName, roomDims, roomSizes } from '../types';
+import { townOf } from '../place';
 import { Baker } from '../components/Baker';
 import { ImageTray } from '../components/ImageTray';
 import { PlacePicker } from '../components/PlacePicker';
@@ -50,6 +51,19 @@ export function BrainScreen() {
   const [copied, setCopied] = useState(false);
   const cam = useCamera();
   const active = page === BRAIN_PAGE;
+
+  // Places saved before they had a real name ("Lieu choisi"): named again, once.
+  const place = brain.place;
+  useEffect(() => {
+    if (!place || place.label !== 'Lieu choisi') return;
+    let alive = true;
+    townOf(place).then((town) => {
+      if (alive && town) setPlace({ ...place, label: town });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [place, setPlace]);
 
   // Every time you enter your brain you "spawn" in it again (no message: removed on request).
   const [visit, setVisit] = useState(0);
@@ -154,7 +168,7 @@ export function BrainScreen() {
             <View style={styles.metaRow}>
               <View style={styles.dot} />
               <Text style={label} numberOfLines={1}>
-                {brain.place ? `moi · ${brain.place.label}` : 'Choisis ton lieu'}
+                {brain.place ? `moi · ${placeName(brain.place)}` : 'Choisir un lieu'}
               </Text>
               <Ionicons name="chevron-forward" size={12} color="#7A7F88" />
             </View>
@@ -169,9 +183,7 @@ export function BrainScreen() {
           <PagerShield style={styles.shield}>
             <Glass style={styles.card}>
               <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
-              <Text style={styles.hint}>
-                Glisse-la sur les murs, le sol, le plafond · tourne-la avec la poignée ⟳
-              </Text>
+              <Text style={styles.hint}>Glisse pour déplacer. ⟳ pour tourner.</Text>
               <Slider
                 label="Taille"
                 value={selected.size}
@@ -233,15 +245,12 @@ export function BrainScreen() {
           </PagerShield>
         ) : empty ? (
           <Glass style={[styles.card, { alignItems: 'center', paddingVertical: 22 }]}>
-            <Text style={label}>Cerveau · 0 image</Text>
-            <Text style={styles.emptyTitle}>Une salle blanche, toute à toi</Text>
-            <Text style={styles.emptyText}>
-              Colle ta première image au mur, juste devant toi.{'\n'}Tourne-toi : la pièce fait tout
-              le tour.
-            </Text>
+            <Text style={label}>0 image</Text>
+            <Text style={styles.emptyTitle}>Ton cerveau est vide</Text>
+            <Text style={styles.emptyText}>Ajoute une image : elle se colle devant toi.</Text>
             <PrimaryButton
               big
-              label="+ Ajouter une image"
+              label="Ajouter une image"
               onPress={addImage}
               style={{ marginTop: 14 }}
             />

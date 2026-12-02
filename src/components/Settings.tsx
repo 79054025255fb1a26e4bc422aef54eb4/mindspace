@@ -108,28 +108,25 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
                 );
               })}
             </View>
-            <Text style={st.note}>
-              « Auto » suit le réglage de ton téléphone. L’intérieur des cerveaux reste toujours une
-              salle blanche lumineuse.
-            </Text>
+            <Text style={st.note}>« Auto » suit ton téléphone. Les cerveaux restent blancs.</Text>
           </View>
 
           <Text style={[label, st.section]}>Confidentialité</Text>
           <View style={st.card}>
             <Row
               icon="location-outline"
-              text="Ta position exacte n’est jamais lue ni enregistrée : sur la carte, c’est toi qui choisis un lieu approximatif."
+              text="Ta position n’est jamais enregistrée. Seul ton pin est visible."
             />
             <Row
               icon="image-outline"
-              text="Tes photos restent sur ton téléphone. Celles que tu colles au mur sont réduites et nettoyées de leurs données cachées (GPS…)."
+              text="Tes photos restent sur ton téléphone. Celles au mur sont allégées, sans données GPS."
             />
           </View>
 
           <Text style={[label, st.section]}>Bientôt</Text>
           <View style={st.card}>
-            <Row icon="person-circle-outline" text="Compte, pseudo et sauvegarde en ligne" />
-            <Row icon="color-palette-outline" text="Couleurs d’intérieur pour ton cerveau" />
+            <Row icon="person-circle-outline" text="Compte et sauvegarde en ligne" />
+            <Row icon="color-palette-outline" text="Couleurs d’intérieur" />
           </View>
 
           <Text style={[label, st.footer]}>Mindspace · viens dans ma tête · v{version}</Text>

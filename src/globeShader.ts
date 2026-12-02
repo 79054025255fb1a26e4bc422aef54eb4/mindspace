@@ -6,27 +6,37 @@
  * the CPU while the globe moves.
  */
 import { geoEquirectangular, geoPath } from 'd3-geo';
-import { feature } from 'topojson-client';
-import landTopo from 'world-atlas/land-110m.json';
+import { feature, mesh } from 'topojson-client';
+import countriesTopo from 'world-atlas/countries-50m.json';
 
 /** Size of the flat land texture (equirectangular: 2:1). */
 export const TEX_W = 4096;
 export const TEX_H = 2048;
 
-/** SVG path of all the land, flat (cut properly at the date line by d3). */
-export function flatLandPath(): string {
+/**
+ * SVG paths of the land and of the borders between countries, flat (cut properly at the date
+ * line by d3). 1:50m detail: about 11 texture pixels per degree, the 1:110m outlines looked
+ * like blobs once zoomed in.
+ */
+export function flatMapPaths(): { land: string; borders: string } {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const land = feature(landTopo as any, (landTopo as any).objects.land) as any;
+  const topo = countriesTopo as any;
   const proj = geoEquirectangular()
     .scale(TEX_W / (2 * Math.PI))
     .translate([TEX_W / 2, TEX_H / 2])
-    .precision(0.5);
-  return geoPath(proj).digits(1)(land) ?? '';
+    .precision(0.3);
+  const path = geoPath(proj).digits(1);
+  return {
+    land: path(feature(topo, topo.objects.countries)) ?? '',
+    // Only the lines between two countries (not the coasts).
+    borders: path(mesh(topo, topo.objects.countries, (a, b) => a !== b)) ?? '',
+  };
 }
 
 /**
- * For each pixel: inside the disc? which lon/lat? land or sea (from the texture)? plus the
- * graticule (every 20°) and a 1-pixel soft edge. Colors and view come in as uniforms.
+ * For each pixel: inside the disc? which lon/lat? land or sea (texture red channel), a border
+ * (green channel)? plus the graticule (every 20°) and a 1-pixel soft edge. Colors and view
+ * come in as uniforms.
  */
 export const GLOBE_SKSL = `
 uniform shader land;
@@ -38,6 +48,7 @@ uniform float2 texSize;
 uniform half4 ocean;
 uniform half4 ground;
 uniform half4 grid;
+uniform half4 border;
 
 const float PI = 3.14159265;
 
@@ -60,8 +71,16 @@ half4 main(float2 p) {
   float lon = atan(y, x);
   float lat = asin(clamp(z, -1.0, 1.0));
   float2 uv = float2((lon / PI + 1.0) * 0.5 * texSize.x, (0.5 - lat / PI) * texSize.y);
-  float m = land.eval(uv).a;
+  half4 t = land.eval(uv);
+  float m = t.r;
   half4 col = mix(ocean, ground, half(smoothstep(0.3, 0.7, m)));
+  // Borders. How many screen pixels one texture pixel covers here: below 1 (whole globe) they
+  // would be dotted noise, so they fade in as you zoom; magnified, the threshold rises to keep
+  // them thin lines instead of thick blurry ones.
+  float mag = radius * max(depth, 0.15) * PI / texSize.y;
+  float lo = mix(0.25, 0.6, smoothstep(1.0, 5.0, mag));
+  float b = smoothstep(lo, lo + 0.25, t.g) * smoothstep(0.55, 1.1, mag);
+  col = mix(col, border, half(b * 0.85));
   // Graticule: thin lines every 20 degrees, about 0.7 px wide wherever they are.
   float degPerPx = 57.2958 / (radius * max(depth, 0.15));
   float lonDeg = lon * 57.2958;

@@ -410,6 +410,9 @@ export function itemExtents(item: Item, size = item.size) {
   return { hw: (size / 2) * (r * c + s), hh: (size / 2) * (r * s + c) };
 }
 
+/** Space (m) kept between an image and the sides of its face: just enough not to touch. */
+const EDGE_GAP = 0.01;
+
 /** Keep an image fully on its face of the box (tilt included). */
 export function clampOnWall(brain: Brain, item: Item): Item {
   'worklet';
@@ -425,9 +428,26 @@ export function clampOnWall(brain: Brain, item: Item): Item {
   return {
     ...item,
     size,
-    u: clamp(item.u, -b.hu + hw + 0.05, b.hu - hw - 0.05),
-    v: clamp(item.v, b.v0 + hh + 0.05, b.v1 - hh - 0.05),
+    u: clamp(item.u, -b.hu + hw + EDGE_GAP, b.hu - hw - EDGE_GAP),
+    v: clamp(item.v, b.v0 + hh + EDGE_GAP, b.v1 - hh - EDGE_GAP),
   };
+}
+
+/**
+ * Magnet: an image brought within `dist` (m) of its face's sides is pulled flush against them,
+ * so it can sit right in a corner. Returns the item unchanged if no side is that close.
+ */
+export function snapToEdges(brain: Brain, item: Item, dist = 0.12): Item {
+  'worklet';
+  const b = wallBasis(brain, item.wall);
+  const { hw, hh } = itemExtents(item, item.size);
+  const uMin = -b.hu + hw + EDGE_GAP;
+  const uMax = b.hu - hw - EDGE_GAP;
+  const vMin = b.v0 + hh + EDGE_GAP;
+  const vMax = b.v1 - hh - EDGE_GAP;
+  const u = item.u - uMin < dist ? uMin : uMax - item.u < dist ? uMax : item.u;
+  const v = item.v - vMin < dist ? vMin : vMax - item.v < dist ? vMax : item.v;
+  return u === item.u && v === item.v ? item : { ...item, u, v };
 }
 
 /** World position of the image center (a hair off its face so it sits on top of it). */
