@@ -185,6 +185,8 @@ export function BrainScreen() {
               <GlassIcon
                 ionicon="arrow-undo"
                 size={38}
+                // No live blur over the moving room (recomputed at every frame).
+                blur={false}
                 label="Annuler"
                 disabled={!canUndo}
                 onPress={() => {
@@ -195,6 +197,7 @@ export function BrainScreen() {
               <GlassIcon
                 ionicon="arrow-redo"
                 size={38}
+                blur={false}
                 label="Rétablir"
                 disabled={!canRedo}
                 onPress={() => {

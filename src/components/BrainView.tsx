@@ -171,32 +171,39 @@ const Poster = memo(function Poster({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // In pieces or in one piece: decided on the UI thread, React only hears when it changes.
+  // In pieces or in one piece: decided on the UI thread, inside the style below (no extra
+  // per-frame work for the usual image, all in front of you), React only hears when it changes.
   const [split, setSplit] = useState(false);
   const splitSV = useSharedValue(false);
-  useAnimatedReaction(
-    () => {
-      const d = dragged.value;
-      const it = d && d.id === item.id ? d : item;
-      return posterNeedsPieces(v, cam.value, room, it, splitSV.value ? SPLIT_OUT : SPLIT_IN);
-    },
-    (want) => {
-      if (want !== splitSV.value) {
-        splitSV.value = want;
-        scheduleOnRN(setSplit, want);
-      }
-    },
-    [item, room]
-  );
+  /** The pieces are on screen (React has mounted them): only then does the whole image hide. */
+  const piecesShown = useSharedValue(false);
+  useEffect(() => {
+    piecesShown.value = split;
+  }, [split, piecesShown]);
 
   const style = useAnimatedStyle(() => {
-    // While in pieces the whole image hides (the pieces draw it).
-    if (splitSV.value) return { opacity: 0 };
     const d = dragged.value;
     const it = d && d.id === item.id ? d : item;
-    const q = posterQuad(v, cam.value, room, it, grow.value);
-    // Behind you, too close, or off to the side: stays mounted (never reloads), just hidden.
-    if (!q) return { opacity: 0 };
+    const c = cam.value;
+    if (splitSV.value) {
+      // Drawn in pieces: back to one piece once well in front of you (or out of view).
+      if (!posterNeedsPieces(v, c, room, it, SPLIT_OUT)) {
+        splitSV.value = false;
+        scheduleOnRN(setSplit, false);
+      }
+      // Until the pieces are there, keep the last frame of the whole image (no blink).
+      return piecesShown.value ? { opacity: 0 } : {};
+    }
+    const q = posterQuad(v, c, room, it, grow.value);
+    if (!q) {
+      // A corner behind you: if the rest shows, draw it in pieces.
+      if (posterNeedsPieces(v, c, room, it, SPLIT_IN)) {
+        splitSV.value = true;
+        scheduleOnRN(setSplit, true);
+        return {};
+      }
+      return { opacity: 0 };
+    }
     const m = quadMatrix(q, POSTER_W, h);
     if (!m) return { opacity: 0 };
     // RN takes a 4x4 matrix as `matrix`; react-native-web only understands it as `matrix3d`.
@@ -998,7 +1005,9 @@ export function BrainView({
             born={born.has(it.id)}
           />
         ))}
+        {/* Only while an image is selected: no per-frame work for them otherwise. */}
         {edit &&
+          !!selectedId &&
           HANDLE_KINDS.map((k) => (
             <ResizeHandle
               key={k}
