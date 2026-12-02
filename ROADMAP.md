@@ -266,7 +266,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
 - [ ] **Plafond buggé** (idée 8, suite) : à préciser avec une capture
 - [x] **Gomme qui rame quand on zoome** (idée 1) : l'image et son masque étaient redessinés jusqu'à ×6 à chaque mouvement. Maintenant le zoom suit les doigts par une simple transformation et l'image est redessinée nette une seule fois au lâcher ; le rond du pinceau ne fait plus de rendu ; le trait est envoyé au plus une fois par image
 - [x] **Annuler / Rétablir** (idée 14) : ↶ ↷ sous « Partager » dès la première modification ; poser, déplacer, taille, rotation, couches, retouche, supprimer, taille de la salle ; les réglages faits d'affilée sur une même image comptent pour un pas ; 50 pas (`src/history.ts`, testé)
-- [ ] **Poignées façon Canva sur l'image posée** (idée 15) : coins = agrandir / réduire, ⟳ reste en haut au milieu, côtés = recadrer (pas étirer : une photo étirée se déforme). Fluide, suit le doigt 1:1
+- [x] **Poignées façon Canva sur l'image posée** (idée 15) : coins = agrandir / réduire sans déformer, côtés = recadrer (le bord opposé ne bouge pas, jamais au-delà de la photo, on peut ramener ce qui était coupé), ⟳ en haut au milieu ; suivent le doigt sur le thread UI (`src/resize.ts`, testé ; `ResizeHandle` dans `BrainView.tsx`)
 - [ ] **Profondeur des couches** (idée 11) : un curseur « Profondeur » décolle l'image du mur (effet livre pop-up), avec parallaxe quand on tourne ou qu'on penche le téléphone
 - **Fini quand** : construire un cerveau ne bloque jamais (pas d'image qui disparaît, pas de saccade, toute erreur se rattrape en un tap).
 

@@ -213,7 +213,7 @@ export function BrainScreen() {
           <PagerShield style={styles.shield}>
             <Glass style={styles.card}>
               <Text style={[label, { textAlign: 'center' }]}>Image sélectionnée</Text>
-              <Text style={styles.hint}>Glisse pour déplacer. ⟳ pour tourner.</Text>
+              <Text style={styles.hint}>Glisse pour déplacer. Coins : taille. Côtés : recadrer.</Text>
               <Slider
                 label="Taille"
                 value={selected.size}

@@ -51,6 +51,7 @@ import {
 } from '../scene';
 import { PagerContext } from '../store';
 import { TiltDriver, useTilt } from '../tilt';
+import { cropItem, scaleItem, Side, sideDepth } from '../resize';
 import { Brain, Item, itemRatio } from '../types';
 import { tap } from './Glass';
 import { PosterImage, wallSource } from './Poster';
@@ -297,6 +298,135 @@ const PosterTile = memo(function PosterTile({
   );
 });
 
+/** What a gesture can `block` (the type is not exported by Gesture Handler). */
+type GestureBlock = NonNullable<NonNullable<Parameters<typeof usePanGesture>[0]>['block']>;
+
+/** The 8 resize handles of the selected image: corners = size, sides = crop. */
+type HandleKind = 'tl' | 'tr' | 'br' | 'bl' | Side;
+const HANDLE_KINDS: HandleKind[] = ['tl', 'tr', 'br', 'bl', 't', 'r', 'b', 'l'];
+/** Touch area of a resize handle (the visible part is smaller). */
+const GRIP = 40;
+
+/** Where a handle is on screen, from the image's quad (TL, TR, BR, BL), and its edge's angle. */
+function gripAt(q: { x: number; y: number }[], kind: HandleKind) {
+  'worklet';
+  const corner = { tl: 0, tr: 1, br: 2, bl: 3 } as Record<string, number>;
+  if (kind in corner) return { x: q[corner[kind]].x, y: q[corner[kind]].y, a: 0 };
+  const [i, j] = kind === 't' ? [0, 1] : kind === 'r' ? [1, 2] : kind === 'b' ? [2, 3] : [3, 0];
+  return {
+    x: (q[i].x + q[j].x) / 2,
+    y: (q[i].y + q[j].y) / 2,
+    a: Math.atan2(q[j].y - q[i].y, q[j].x - q[i].x),
+  };
+}
+
+const ResizeHandle = memo(function ResizeHandle({
+  kind,
+  enabled,
+  selectedNow,
+  vSV,
+  cam,
+  brainSV,
+  dragged,
+  owner,
+  block,
+  onDrop,
+  onTick,
+}: {
+  kind: HandleKind;
+  enabled: boolean;
+  selectedNow: () => Item | null;
+  vSV: SharedValue<ViewParams>;
+  cam: SharedValue<Camera>;
+  brainSV: SharedValue<Brain>;
+  dragged: SharedValue<Item | null>;
+  owner: SharedValue<'carry' | 'other'>;
+  /** The room's gestures (and the pages') that wait while a handle is held. */
+  block: GestureBlock;
+  onDrop: (it: Item) => void;
+  onTick: (kind: 'light' | 'select') => void;
+}) {
+  const side = kind.length === 1;
+  const grab = useSharedValue<{ item: Item; u: number; v: number; fx: number; fy: number } | null>(
+    null
+  );
+  const style = useAnimatedStyle(() => {
+    const it = selectedNow();
+    const q = it ? posterQuad(vSV.value, cam.value, brainSV.value, it) : null;
+    // Side handles only when the image is big enough on screen to tell them apart.
+    const wide = q ? Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y) : 0;
+    const tall = q ? Math.hypot(q[3].x - q[0].x, q[3].y - q[0].y) : 0;
+    if (!q || (side && Math.min(wide, tall) < 90))
+      return {
+        opacity: 0,
+        transform: [{ translateX: -9999 }, { translateY: 0 }, { rotate: '0rad' }],
+      };
+    const g = gripAt(q, kind);
+    return {
+      opacity: 1,
+      transform: [
+        { translateX: g.x - GRIP / 2 },
+        { translateY: g.y - GRIP / 2 },
+        { rotate: `${g.a}rad` },
+      ],
+    };
+  });
+  const gesture = usePanGesture({
+    enabled,
+    minDistance: 0,
+    block,
+    onBegin: () => {
+      const it = selectedNow();
+      const q = it ? posterQuad(vSV.value, cam.value, brainSV.value, it) : null;
+      if (!it || !q) return;
+      const g = gripAt(q, kind);
+      const w = screenToWall(brainSV.value, vSV.value, cam.value, g.x, g.y);
+      if (!w || w.wall !== it.wall) return;
+      grab.value = { item: it, u: w.u, v: w.v, fx: g.x, fy: g.y };
+      scheduleOnRN(onTick, 'select');
+    },
+    onUpdate: (e) => {
+      const g = grab.value;
+      if (!g) return;
+      const w = screenToWall(
+        brainSV.value,
+        vSV.value,
+        cam.value,
+        g.fx + e.translationX,
+        g.fy + e.translationY
+      );
+      // The finger went past the image's face: wait for it to come back.
+      if (!w || w.wall !== g.item.wall) return;
+      const start = { u: g.u, v: g.v };
+      const now = { u: w.u, v: w.v };
+      owner.value = 'other';
+      dragged.value = side
+        ? cropItem(brainSV.value, g.item, kind as Side, sideDepth(g.item, kind as Side, start, now))
+        : scaleItem(brainSV.value, g.item, start, now);
+    },
+    onFinalize: () => {
+      if (!grab.value) return;
+      grab.value = null;
+      const dropped = dragged.value;
+      if (dropped) {
+        scheduleOnRN(onDrop, dropped);
+        scheduleOnRN(onTick, 'light');
+      }
+    },
+  });
+  return (
+    <GestureDetector gesture={gesture}>
+      <Animated.View
+        style={[styles.grip, style]}
+        accessibilityLabel={side ? 'Recadrer l’image' : 'Changer la taille de l’image'}
+        accessibilityRole="adjustable"
+      >
+        <View style={side ? styles.gripSide : styles.gripCorner} />
+      </Animated.View>
+    </GestureDetector>
+  );
+});
+
 export function BrainView({
   brain,
   width,
@@ -325,6 +455,11 @@ export function BrainView({
   const selSV = useSharedValue<string | null>(selectedId ?? null);
   /** While an image is carried, its live position (saved on release). */
   const dragged = useSharedValue<Item | null>(null);
+  /**
+   * Who last wrote `dragged`. A touch on a handle (resize, rotate) also starts the room's own
+   * drag underneath, which is then cancelled: it must not wipe what the handle did.
+   */
+  const dragOwner = useSharedValue<'carry' | 'other'>('other');
   useEffect(() => {
     brainSV.value = brain;
     // The store now has the dropped position: stop overriding it.
@@ -425,6 +560,7 @@ export function BrainView({
     });
     const next = snapToEdges(b, free);
     const prev = dragged.value ?? c.item;
+    dragOwner.value = 'carry';
     // A little tick at each corner crossed, and when the magnet pulls it against a side.
     const stuck = (it: Item) => it.u !== free.u || it.v !== free.v;
     if (next.wall !== prev.wall || (next !== free && prev.wall === next.wall && !stuck(prev)))
@@ -497,6 +633,7 @@ export function BrainView({
     if (snap && !tw.snapped) scheduleOnRN(haptic, 'select');
     if (snap !== tw.snapped) twist.value = { ...tw, snapped: snap };
     angle = Math.atan2(Math.sin(angle), Math.cos(angle));
+    dragOwner.value = 'other';
     dragged.value = clampOnWall(brainSV.value, {
       ...tw.item,
       size: tw.item.size * tw.scale,
@@ -630,8 +767,9 @@ export function BrainView({
       if (!carried.value) return;
       carried.value = null;
       const dropped = dragged.value;
-      if (e.canceled || !dropped) dragged.value = null;
-      else {
+      if (e.canceled || !dropped) {
+        if (dragOwner.value === 'carry') dragged.value = null;
+      } else {
         // Keep showing it there until the store has it (cleared when `brain` changes).
         scheduleOnRN(moveItem, dropped);
         scheduleOnRN(haptic, 'light');
@@ -801,6 +939,7 @@ export function BrainView({
       if (snap) angle = straight;
       if (snap && !t.snapped) scheduleOnRN(haptic, 'select');
       if (snap !== t.snapped) turn.value = { ...t, snapped: snap };
+      dragOwner.value = 'other';
       dragged.value = clampOnWall(brainSV.value, {
         ...t.item,
         angle: Math.abs(angle) < 1e-6 ? 0 : angle,
@@ -817,6 +956,12 @@ export function BrainView({
       }
     },
   });
+
+  /** While a handle is held, the room's gestures (and the pages) wait. */
+  const handleBlock = useMemo(
+    () => (pager ? [pan, pinch, rotation, tapGesture, pager] : [pan, pinch, rotation, tapGesture]),
+    [pager, pan, pinch, rotation, tapGesture]
+  );
 
   // ---------- Drawing ----------
   // Only the room size matters to place an image: keep the posters' input small and stable.
@@ -854,6 +999,23 @@ export function BrainView({
             born={born.has(it.id)}
           />
         ))}
+        {edit &&
+          HANDLE_KINDS.map((k) => (
+            <ResizeHandle
+              key={k}
+              kind={k}
+              enabled={edit}
+              selectedNow={selectedNow}
+              vSV={vSV}
+              cam={drawn}
+              brainSV={brainSV}
+              dragged={dragged}
+              owner={dragOwner}
+              block={handleBlock}
+              onDrop={moveItem}
+              onTick={haptic}
+            />
+          ))}
         {edit && (
           <GestureDetector gesture={handlePan}>
             <Animated.View
@@ -872,6 +1034,31 @@ export function BrainView({
 
 const styles = StyleSheet.create({
   poster: { position: 'absolute', left: 0, top: 0, transformOrigin: [0, 0, 0] },
+  grip: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: GRIP,
+    height: GRIP,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gripCorner: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: 'rgba(17,17,17,0.35)',
+  },
+  gripSide: {
+    width: 22,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: 'rgba(17,17,17,0.35)',
+  },
   handle: {
     position: 'absolute',
     left: 0,
