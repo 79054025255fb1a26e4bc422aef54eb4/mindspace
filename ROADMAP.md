@@ -177,6 +177,12 @@ src/
 
 ## 7. Interface et performance
 
+### Identité « viens dans ma tête » (idées 2, 9, 10)
+Aller plus loin que « une salle avec des images » : on entre vraiment dans la tête de quelqu'un, sans tomber dans le kitsch (pas de cerveau rose ni de neurones dessinés).
+- [ ] **Exploration visuelle** avant de coder : 3 pistes en maquettes, choisies ensemble. Pistes : entrée dans la tête (on passe à travers la lumière de son avatar), lumière qui « respire » doucement, apparition des images comme des pensées qui s'allument, sons très légers
+- [ ] **Contour des posts** (idée 2) : tester une silhouette de cerveau très épurée autour de la salle dans le feed, à comparer avec un contour simple (risque : moins de place pour la salle, effet gadget)
+- [ ] **Avatar** (idée 10) : petit personnage tout blanc (dans l'esprit de la salle) avec sa photo sur le visage. Photo facultative ; pour les moins de 15 ans, pas de photo visible publiquement
+
 - [x] Animation de la caméra sortie de React (Reanimated) → 60 images/s ; Monde aussi sur le thread UI ; images gommées figées ; copies légères pour les murs (Skia : seulement si les mesures le demandent)
   - [ ] Gestes et caméra sur le thread UI (Gesture Handler 3 + Reanimated 4) : suivi 1:1, élan `withDecay`, effet élastique, pincement logarithmique, tour automatique près des bords quand on porte une image (indépendant des Hz), petit retour haptique aux coins — *code fait, à tester sur iPhone*
   - [ ] Inclinaison sur le thread UI (gravité Reanimated + filtre One-Euro + recentrage lent), coupée avec « Réduire les animations » — *code fait, à tester sur iPhone*
@@ -254,6 +260,15 @@ Durées indicatives à quelques heures par semaine avec Claude.
 - [x] Décisions ouvertes (section 11)
 - **Fini quand** : le prototype tourne sans bug connu sur ton iPhone et la CI est verte.
 
+### Phase 0 bis — Retours de test : construire sans friction · ~2 semaines
+*Ajoutée le 2 décembre 2026 après la liste d'idées du test iPhone. Passe avant la suite de la phase 1 (compte en pause : il manque un service d'envoi d'e-mails).*
+- [ ] **Images qui disparaissent à certains angles + plafond buggé** (idée 8) : une image dont un coin passe derrière la caméra n'est plus dessinée du tout. Découper l'image en morceaux et ne dessiner que ceux qui sont devant
+- [ ] **Gomme qui rame quand on zoome** (idée 1) : sortir le zoom et le trait de React (Reanimated + Skia)
+- [ ] **Annuler / Rétablir** (idée 14) : deux boutons en haut à droite pendant qu'on construit, toutes les actions (poser, déplacer, taille, rotation, couches, retouche, supprimer)
+- [ ] **Poignées façon Canva sur l'image posée** (idée 15) : coins = agrandir / réduire, ⟳ reste en haut au milieu, côtés = recadrer (pas étirer : une photo étirée se déforme). Fluide, suit le doigt 1:1
+- [ ] **Profondeur des couches** (idée 11) : un curseur « Profondeur » décolle l'image du mur (effet livre pop-up), avec parallaxe quand on tourne ou qu'on penche le téléphone
+- **Fini quand** : construire un cerveau ne bloque jamais (pas d'image qui disparaît, pas de saccade, toute erreur se rattrape en un tap).
+
 ### Phase 1 — Fondations en ligne · ~3–4 semaines
 - [ ] Supabase dev + prod, schéma, RLS
   - [x] Schéma + règles de sécurité (`supabase/migrations/`) : profils (pseudo, pin, caché de la carte), cerveaux (un seul publié, 5 brouillons, publier remplace l'ancien, date de publication posée par la base), images rangées par propriétaire, suppression du compte. Décision : les images d'un cerveau sont dans son contenu (jsonb), enregistré d'un coup comme dans l'app
@@ -272,14 +287,17 @@ Durées indicatives à quelques heures par semaine avec Claude.
 - **Fini quand** : je réinstalle l'app, je me reconnecte, mon cerveau est là, et un ami l'ouvre via un lien.
 
 ### Phase 2 — Éditeur « débutant heureux » · ~3–4 semaines
+- [ ] **Écran d'accueil au premier lancement** (idée 13) : compte (Apple / e-mail), choix **mode simple** ou **mode avancé** (changeable dans les paramètres), accès aux photos. Le compte n'est obligatoire que pour publier
 - [ ] Premier lancement guidé, modèles, « Ranger pour moi », import multiple
-- [ ] Aimantation + vibrations, annuler / rétablir
-- [ ] Pancartes texte
+- [ ] Aimantation + vibrations
+- [ ] **Écrire et dessiner** (idée 4) : pancartes texte (quelques polices soignées) + pinceau pour dessiner ou écrire à la main sur les murs
+- [ ] **Baguette magique** (idée 3) : toucher une zone de couleur pour l'effacer (fond uni, ciel…), faisable dans Expo Go
 - [ ] Publication + carte de partage (image)
 - **Fini quand** : 5 personnes qui ne connaissent pas l'app publient un cerveau en moins de 3 minutes et ont envie de le montrer.
 
 ### Phase 3 — Social + modération · ~4 semaines
 - [ ] Vrai feed (abonnements + découverte), visites, suivre, notifications
+- [ ] **Récupérer les images d'un cerveau** (idée 5) : option « Autoriser la copie des images » à la publication (désactivée par défaut), avec le crédit de l'auteur ; signalement pour les droits d'auteur
 - [ ] Profil, statut, top cerveaux, commentaires (public / abonnés / désactivés)
 - [ ] Recherche v1
 - [ ] **Modération complète** (signaler, bloquer, modération auto, outil admin) — livrée en même temps, pas après
@@ -291,9 +309,10 @@ Durées indicatives à quelques heures par semaine avec Claude.
 - **Fini quand** : je trouve des cerveaux près de chez moi sans que personne ne puisse deviner son adresse.
 
 ### Phase 5 — Outils avancés · ~4–6 semaines
-- [ ] Mode précis, découpe au lasso, détourage
-- [ ] Mode avancé avec relief (images décollées des murs, outil de profondeur), proposé au premier lancement
+- [ ] Mode précis, découpe au lasso, **détourage automatique** du sujet d'une photo (idée 3 : vision d'iOS / Android, demande un build de développement, plus Expo Go)
+- [ ] **Mode avancé** (idée 12) : déformation libre de l'image (chaque coin), placement dans l'espace et relief (style Roblox Studio)
 - [ ] Plusieurs salles + portes, stickers, cadres, recherche d'images intégrée, musique
+- [ ] **Cerveau à plusieurs** (idée 6) : un cerveau partagé entre amis ou partenaires, chacun y colle ses images (invitations, droits, modifications en direct)
 - **Fini quand** : les testeurs les plus créatifs font des cerveaux qu'on n'avait pas imaginés.
 
 ### Phase 6 — Polish et bêta fermée · ~3 semaines
@@ -311,6 +330,9 @@ Durées indicatives à quelques heures par semaine avec Claude.
 **Total estimé : ~5 à 7 mois** avant le lancement public.
 
 ---
+
+## 10 bis. Après le lancement
+- [ ] **Messagerie** (idée 7) : d'abord « envoyer un cerveau à quelqu'un » + messages texte simples, avec la modération (blocage, signalement, filtres) dès le premier jour. **Appels : non**, trop lourd à modérer et hors du cœur de l'app
 
 ## 11. Décisions prises
 
