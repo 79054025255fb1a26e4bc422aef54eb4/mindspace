@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   check:
-    name: Typecheck, lint, format, tests, build web
+    name: Typecheck, lint, format, tests, base, build web
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -36,6 +36,11 @@ jobs:
 
       - name: Tests du moteur
         run: npm test -- --ci
+
+      - name: Tests de la base (règles de sécurité Supabase)
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres scripts/test-db.sh
 
       - name: Build web
         run: npm run web:export

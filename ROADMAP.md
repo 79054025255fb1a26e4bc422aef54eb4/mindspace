@@ -256,6 +256,10 @@ Durées indicatives à quelques heures par semaine avec Claude.
 
 ### Phase 1 — Fondations en ligne · ~3–4 semaines
 - [ ] Supabase dev + prod, schéma, RLS
+  - [x] Schéma + règles de sécurité (`supabase/migrations/`) : profils (pseudo, pin, caché de la carte), cerveaux (un seul publié, 5 brouillons, publier remplace l'ancien, date de publication posée par la base), images rangées par propriétaire, suppression du compte. Décision : les images d'un cerveau sont dans son contenu (jsonb), enregistré d'un coup comme dans l'app
+  - [x] Tests des règles sur un Postgres local (`scripts/test-db.sh`, 29 vérifications, lancés par la CI)
+  - [x] Client dans l'app (`src/lib/supabase.ts`), éteint tant que `.env.local` n'existe pas
+  - [ ] Créer les projets Supabase dev et prod (toi), appliquer la migration, remplir `.env.local`
 - [ ] Connexion Apple + e-mail, profil (pseudo, avatar, ville)
 - [ ] Upload d'images (redimension, suppression EXIF, miniatures)
 - [ ] Mon cerveau sauvegardé en ligne, retrouvé sur un autre téléphone
