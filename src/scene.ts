@@ -523,6 +523,9 @@ export function posterMinDepth(cam: Camera, brain: Brain, item: Item, grow = 1) 
   return min;
 }
 
+/** Distance (m) from an image's face under which it may be drawn in pieces. */
+export const PIECES_WITHIN = 1.8;
+
 /**
  * Does this image need to be drawn in pieces (tileQuad)? Only when it is partly in front of
  * you and partly behind (or almost), AND the part in front shows on screen: an image entirely
@@ -532,6 +535,15 @@ export function posterMinDepth(cam: Camera, brain: Brain, item: Item, grow = 1) 
  */
 export function posterNeedsPieces(v: View, cam: Camera, brain: Brain, item: Item, margin: number) {
   'worklet';
+  // Only images close to you: the ceiling over your head, the floor, a wall you walked up to.
+  // Turning from the middle of the room, the walls never need it (turning fast, images at the
+  // edge of the screen were cut into pieces and put back together all the time: it stuttered).
+  const b = wallBasis(brain, item.wall);
+  const away =
+    (cam.x - b.origin[0]) * b.normal[0] +
+    (cam.y - b.origin[1]) * b.normal[1] +
+    (cam.z - b.origin[2]) * b.normal[2];
+  if (away > PIECES_WITHIN) return false;
   const corners = itemCorners(brain, item, 1);
   let min = Infinity;
   let max = -Infinity;

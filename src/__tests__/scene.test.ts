@@ -268,6 +268,14 @@ describe('only images partly behind you AND on screen are drawn in pieces', () =
     expect(n).toBeLessThanOrEqual(3);
   });
 
+  test('turning from the middle of the room, wall images are never drawn in pieces', () => {
+    for (let yaw = 0; yaw < Math.PI * 2; yaw += 0.1) {
+      const cam = cameraFor({ yaw, pitch: 0, dolly: 0 }, { x: 0, y: 0 }, brain);
+      const walls = full.filter((it) => it.wall !== 'floor' && it.wall !== 'ceiling');
+      expect(walls.filter((it) => posterNeedsPieces(view, cam, brain, it, 0.6))).toHaveLength(0);
+    }
+  });
+
   test('an image entirely behind you is never drawn in pieces', () => {
     const cam = cameraFor({ yaw: 0, pitch: 0, dolly: 0 }, { x: 0, y: 0 }, brain);
     expect(posterNeedsPieces(view, cam, brain, itemOn('south', 0, 1.6), 0.6)).toBe(false);
