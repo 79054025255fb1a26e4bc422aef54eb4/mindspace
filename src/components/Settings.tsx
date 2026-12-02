@@ -7,6 +7,8 @@ import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { ThemeMode, useStyles, useTheme } from '../ThemeContext';
 import { label, Palette, radius } from '../theme';
 import { PillFill, tap } from './Glass';
+import { AccountCard } from './AccountCard';
+import { useAuth } from '../lib/auth';
 
 const SIZE = 46;
 
@@ -69,6 +71,7 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
   const { mode, setMode, colors } = useTheme();
   const st = useStyles(makeStyles);
   const version = Constants.expoConfig?.version ?? '0.0.1';
+  const { available } = useAuth();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={st.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
@@ -80,7 +83,15 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
             <Ionicons name="close" size={24} color={colors.ink} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={st.body}>
+        <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+          {available && (
+            <>
+              <Text style={[label, st.section]}>Compte</Text>
+              <View style={st.card}>
+                <AccountCard />
+              </View>
+            </>
+          )}
           <Text style={[label, st.section]}>Apparence</Text>
           <View style={st.card}>
             <View style={st.segment}>
@@ -125,7 +136,9 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
 
           <Text style={[label, st.section]}>Bientôt</Text>
           <View style={st.card}>
-            <Row icon="person-circle-outline" text="Compte et sauvegarde en ligne" />
+            {!available && (
+              <Row icon="person-circle-outline" text="Compte et sauvegarde en ligne" />
+            )}
             <Row icon="color-palette-outline" text="Couleurs d’intérieur" />
           </View>
 

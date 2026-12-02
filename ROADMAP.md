@@ -261,6 +261,9 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Client dans l'app (`src/lib/supabase.ts`), éteint tant que `.env.local` n'existe pas
   - [ ] Créer les projets Supabase dev et prod (toi), appliquer la migration, remplir `.env.local`
 - [ ] Connexion Apple + e-mail, profil (pseudo, avatar, ville)
+  - [x] Connexion par e-mail avec un code à 6 chiffres (sans mot de passe), pseudo, déconnexion, suppression du compte : Paramètres → Compte (`src/lib/auth.tsx`, `src/components/AccountCard.tsx`)
+  - [ ] Connexion Apple (compte Apple Developer + build de développement)
+  - [ ] Avatar
 - [ ] Upload d'images (redimension, suppression EXIF, miniatures)
 - [ ] Mon cerveau sauvegardé en ligne, retrouvé sur un autre téléphone
 - [ ] Lien `@pseudo` qui ouvre le cerveau (app + web)

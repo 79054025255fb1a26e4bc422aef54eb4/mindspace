@@ -7,9 +7,9 @@
  *
  * Without them, `supabase` is null and the app stays fully local (AsyncStorage), as before.
  */
-import 'expo-sqlite/localStorage/install';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
+import { sessionStorage } from './sessionStorage';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -18,7 +18,7 @@ export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
         auth: {
-          storage: localStorage,
+          storage: sessionStorage,
           autoRefreshToken: true,
           persistSession: true,
           detectSessionInUrl: Platform.OS === 'web',

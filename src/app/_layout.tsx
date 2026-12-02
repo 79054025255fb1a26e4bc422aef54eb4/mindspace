@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import React from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { AuthProvider } from '../lib/auth';
 import { SocialProvider } from '../social';
 import { BrainProvider } from '../store';
 import { ThemeProvider, useTheme } from '../ThemeContext';
@@ -10,11 +11,13 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
-        <BrainProvider>
-          <SocialProvider>
-            <Screens />
-          </SocialProvider>
-        </BrainProvider>
+        <AuthProvider>
+          <BrainProvider>
+            <SocialProvider>
+              <Screens />
+            </SocialProvider>
+          </BrainProvider>
+        </AuthProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );
