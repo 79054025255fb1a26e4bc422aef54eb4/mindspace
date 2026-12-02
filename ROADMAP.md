@@ -262,7 +262,8 @@ Durées indicatives à quelques heures par semaine avec Claude.
 
 ### Phase 0 bis — Retours de test : construire sans friction · ~2 semaines
 *Ajoutée le 2 décembre 2026 après la liste d'idées du test iPhone. Passe avant la suite de la phase 1 (compte en pause : il manque un service d'envoi d'e-mails).*
-- [ ] **Images qui disparaissent à certains angles + plafond buggé** (idée 8) : une image dont un coin passe derrière la caméra n'est plus dessinée du tout. Découper l'image en morceaux et ne dessiner que ceux qui sont devant
+- [x] **Images qui disparaissent à certains angles** (idée 8) : une image dont un coin passe derrière la caméra n'était plus dessinée du tout. Maintenant, près de la caméra, elle est dessinée en 6×6 morceaux et seuls ceux qui sont devant s'affichent (`tileQuad`, `posterMinDepth` dans `scene.ts`, `PosterTile` dans `BrainView.tsx`)
+- [ ] **Plafond buggé** (idée 8, suite) : à préciser avec une capture
 - [ ] **Gomme qui rame quand on zoome** (idée 1) : sortir le zoom et le trait de React (Reanimated + Skia)
 - [ ] **Annuler / Rétablir** (idée 14) : deux boutons en haut à droite pendant qu'on construit, toutes les actions (poser, déplacer, taille, rotation, couches, retouche, supprimer)
 - [ ] **Poignées façon Canva sur l'image posée** (idée 15) : coins = agrandir / réduire, ⟳ reste en haut au milieu, côtés = recadrer (pas étirer : une photo étirée se déforme). Fluide, suit le doigt 1:1

@@ -8,11 +8,14 @@ import {
   EYE,
   inQuad,
   itemCorners,
+  itemPoint,
+  posterMinDepth,
   posterQuad,
   project,
   quadMatrix,
   screenToWall,
   snapToEdges,
+  tileQuad,
   viewParams,
   wallBasis,
 } from '../scene';
@@ -193,5 +196,50 @@ describe('camera', () => {
       expect(Math.abs(c.x)).toBeLessThan(w / 2);
       expect(Math.abs(c.z)).toBeLessThan(d / 2);
     }
+  });
+});
+
+describe('images that pass over your head are drawn in pieces', () => {
+  const brain = brainOf('S');
+  // A big image on the ceiling, right above you, reaching behind you.
+  const over = itemOn('ceiling', 0, -0.4, { size: 2.2, angle: 0.3 });
+  const ahead = cameraFor({ yaw: 0, pitch: 0.35, dolly: 0 }, { x: 0, y: 0 }, brain);
+
+  test('itemPoint at the 4 corners is exactly itemCorners', () => {
+    const c = itemCorners(brain, over);
+    const f = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ];
+    f.forEach(([fx, fy], i) =>
+      itemPoint(brain, over, 1, fx, fy).forEach((x, k) => expect(x).toBeCloseTo(c[i][k], 9))
+    );
+  });
+
+  test('a corner behind you: the whole image cannot be drawn in one piece…', () => {
+    expect(posterMinDepth(ahead, brain, over)).toBeLessThan(0);
+    expect(posterQuad(view, ahead, brain, over)).toBeNull();
+  });
+
+  test('…but the pieces in front of you can', () => {
+    let shown = 0;
+    const n = 6;
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++)
+        if (tileQuad(view, ahead, brain, over, 1, c / n, r / n, (c + 1) / n, (r + 1) / n)) shown++;
+    expect(shown).toBeGreaterThan(0);
+    expect(shown).toBeLessThan(n * n);
+  });
+
+  test('the whole image as one piece is the same as posterQuad', () => {
+    const wall = itemOn('north', 0, 1.6);
+    const a = posterQuad(view, center, brain, wall)!;
+    const b = tileQuad(view, center, brain, wall, 1, 0, 0, 1, 1)!;
+    a.forEach((p, i) => {
+      expect(b[i].x).toBeCloseTo(p.x, 6);
+      expect(b[i].y).toBeCloseTo(p.y, 6);
+    });
   });
 });

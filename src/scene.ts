@@ -490,6 +490,79 @@ export function itemCorners(brain: Brain, item: Item, grow = 1): V3[] {
 }
 
 /**
+ * A point of the image in world space, from fractions of the image: fx 0 → 1 from its left to
+ * its right, fy 0 → 1 from its top to its bottom (same frame as itemCorners).
+ */
+export function itemPoint(brain: Brain, item: Item, grow: number, fx: number, fy: number): V3 {
+  'worklet';
+  const b = wallBasis(brain, item.wall);
+  const c = itemCenter(brain, item);
+  const hh = (item.size * grow) / 2;
+  const hw = hh * itemRatio(item);
+  const ca = Math.cos(item.angle ?? 0);
+  const sa = Math.sin(item.angle ?? 0);
+  const sx = fx * 2 - 1;
+  const sy = 1 - fy * 2;
+  const x = hw * sx * ca + hh * sy * sa;
+  const y = -hw * sx * sa + hh * sy * ca;
+  return [
+    c[0] + b.right[0] * x + b.up[0] * y,
+    c[1] + b.right[1] * x + b.up[1] * y,
+    c[2] + b.right[2] * x + b.up[2] * y,
+  ];
+}
+
+/**
+ * How far in front of the camera the image's closest corner is (meters, negative = behind).
+ * Close to 0 or below, the image is drawn in pieces (tileQuad) instead of in one go.
+ */
+export function posterMinDepth(cam: Camera, brain: Brain, item: Item, grow = 1) {
+  'worklet';
+  const corners = itemCorners(brain, item, grow);
+  let min = Infinity;
+  for (let i = 0; i < 4; i++) min = Math.min(min, toCam(cam, corners[i])[2]);
+  return min;
+}
+
+/**
+ * Where a piece of the image is on screen (TL, TR, BR, BL), the piece given in fractions of
+ * the image. Null when a corner of the piece is behind you: an image that passes over your
+ * head is drawn piece by piece, and only the pieces in front of you show.
+ */
+export function tileQuad(
+  v: View,
+  cam: Camera,
+  brain: Brain,
+  item: Item,
+  grow: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number
+) {
+  'worklet';
+  const fx = [x0, x1, x1, x0];
+  const fy = [y0, y0, y1, y1];
+  const q: { x: number; y: number }[] = [];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    const w = itemPoint(brain, item, grow, fx[i], fy[i]);
+    const p = project(v, cam, w[0], w[1], w[2]);
+    if (!p) return null;
+    q.push({ x: p.x, y: p.y });
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  if (maxX < -20 || minX > v.w + 20 || maxY < -20 || minY > v.h + 20) return null;
+  return q;
+}
+
+/**
  * 4x4 matrix (CSS matrix3d / RN `matrix` order) that maps a bw×bh view, with
  * transform-origin at its top-left, onto the screen quad q (TL, TR, BR, BL).
  * Classic square-to-quad homography (Heckbert), lifted into 3D.

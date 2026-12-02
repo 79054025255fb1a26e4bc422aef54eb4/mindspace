@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { memo, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
 import {
   GestureDetector,
@@ -15,6 +15,7 @@ import Animated, {
   cancelAnimation,
   Easing,
   SharedValue,
+  useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
   useFrameCallback,
@@ -37,8 +38,11 @@ import {
   PITCH_MAX,
   PITCH_MIN,
   POSTER_W,
+  NEAR,
+  posterMinDepth,
   posterQuad,
   quadMatrix,
+  tileQuad,
   rubberBand,
   screenToWall,
   View as ViewParams,
@@ -130,6 +134,16 @@ const PosterContent = memo(function PosterContent({
   return <PosterImage item={item} width={POSTER_W} outline={selected} gloss onWall />;
 });
 
+/**
+ * An image close to the camera (over your head on the ceiling, under your feet, a wall you walk
+ * up to) is drawn as TILES × TILES pieces, each with its own perspective: the pieces behind you
+ * are skipped, the rest still shows. Far from the camera it is one piece (much cheaper).
+ * Hysteresis so it does not flip back and forth: pieces under SPLIT_IN m, one piece over SPLIT_OUT.
+ */
+const TILES = 6;
+const SPLIT_IN = NEAR + 0.6;
+const SPLIT_OUT = NEAR + 1.0;
+
 /** One image on a wall: its 4 corners are projected and the view is warped there, on the UI thread. */
 const Poster = memo(function Poster({
   item,
@@ -156,7 +170,28 @@ const Poster = memo(function Poster({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // In pieces or in one piece: decided on the UI thread, React only hears when it changes.
+  const [split, setSplit] = useState(false);
+  const splitSV = useSharedValue(false);
+  useAnimatedReaction(
+    () => {
+      const d = dragged.value;
+      const it = d && d.id === item.id ? d : item;
+      return posterMinDepth(cam.value, room, it, grow.value);
+    },
+    (depth) => {
+      const want = splitSV.value ? depth < SPLIT_OUT : depth < SPLIT_IN;
+      if (want !== splitSV.value) {
+        splitSV.value = want;
+        scheduleOnRN(setSplit, want);
+      }
+    },
+    [item, room]
+  );
+
   const style = useAnimatedStyle(() => {
+    // While in pieces the whole image hides (the pieces draw it).
+    if (splitSV.value) return { opacity: 0 };
     const d = dragged.value;
     const it = d && d.id === item.id ? d : item;
     const q = posterQuad(v, cam.value, room, it, grow.value);
@@ -172,11 +207,92 @@ const Poster = memo(function Poster({
   }, [item, room, v, h]);
 
   return (
+    <>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.poster, { width: POSTER_W, height: h }, style]}
+      >
+        <PosterContent item={item} selected={selected} />
+      </Animated.View>
+      {split &&
+        Array.from({ length: TILES * TILES }, (_, k) => (
+          <PosterTile
+            key={k}
+            col={k % TILES}
+            row={Math.floor(k / TILES)}
+            item={item}
+            room={room}
+            v={v}
+            cam={cam}
+            dragged={dragged}
+            grow={grow}
+            h={h}
+            selected={selected}
+          />
+        ))}
+    </>
+  );
+});
+
+/** One piece of an image drawn in pieces: the whole image, clipped to its piece, warped there. */
+const PosterTile = memo(function PosterTile({
+  col,
+  row,
+  item,
+  room,
+  v,
+  cam,
+  dragged,
+  grow,
+  h,
+  selected,
+}: {
+  col: number;
+  row: number;
+  item: Item;
+  room: Brain;
+  v: ViewParams;
+  cam: SharedValue<Camera>;
+  dragged: SharedValue<Item | null>;
+  grow: SharedValue<number>;
+  h: number;
+  selected: boolean;
+}) {
+  const tw = POSTER_W / TILES;
+  const th = h / TILES;
+  // Each piece overlaps its neighbours by a pixel so no seam shows between them.
+  const pw = tw + 1;
+  const ph = th + 1;
+  const style = useAnimatedStyle(() => {
+    const d = dragged.value;
+    const it = d && d.id === item.id ? d : item;
+    const x0 = (col * tw) / POSTER_W;
+    const y0 = (row * th) / h;
+    const q = tileQuad(v, cam.value, room, it, grow.value, x0, y0, x0 + pw / POSTER_W, y0 + ph / h);
+    if (!q) return { opacity: 0 };
+    const m = quadMatrix(q, pw, ph);
+    if (!m) return { opacity: 0 };
+    return {
+      opacity: 1,
+      transform: [(IS_WEB ? { matrix3d: m } : { matrix: m }) as unknown as { matrix: number[] }],
+    };
+  }, [item, room, v, h]);
+  return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.poster, { width: POSTER_W, height: h }, style]}
+      style={[styles.poster, { width: pw, height: ph, overflow: 'hidden' }, style]}
     >
-      <PosterContent item={item} selected={selected} />
+      <View
+        style={{
+          position: 'absolute',
+          left: -col * tw,
+          top: -row * th,
+          width: POSTER_W,
+          height: h,
+        }}
+      >
+        <PosterContent item={item} selected={selected} />
+      </View>
     </Animated.View>
   );
 });
