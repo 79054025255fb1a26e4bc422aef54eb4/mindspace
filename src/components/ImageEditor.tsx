@@ -1,6 +1,15 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Modal, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Modal,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Defs, Line, Path, Pattern, Polygon, Rect } from 'react-native-svg';
 import {
@@ -21,6 +30,8 @@ import { PosterImage } from './Poster';
 import { Slider } from './Slider';
 
 type Tool = 'crop' | 'erase';
+/** `touch-action: none` (web only): the page does not scroll or zoom under the fingers. */
+const NO_BROWSER_GESTURES = { touchAction: 'none' } as unknown as ViewStyle;
 type Size = { w: number; h: number };
 
 /** Retouch an image before (or after) sticking it on a wall: free crop + eraser. */
@@ -481,22 +492,48 @@ function EraseStage({
   const r = itemRatio(item);
   const fw = Math.min(stage.w - 48, (stage.h - 48) * r);
   const fh = fw / r;
-  /** The view: zoom and where the picture's top-left corner is on the stage. */
+  /**
+   * The view: zoom and where the picture's top-left corner is on the stage. The picture is
+   * DRAWN at `view` (sharp); while two fingers zoom, it only follows them with a transform (no
+   * redraw: redrawing the picture and its eraser mask up to ×6 at every move made it stutter),
+   * and is drawn sharp again at the new zoom when the fingers leave.
+   */
   const [view, setView] = useState({ z: 1, x: (stage.w - fw) / 2, y: (stage.h - fh) / 2 });
+  /** Where the view really is right now (ahead of `view` during a zoom). */
+  const now = useRef(view);
   const dw = fw * view.z;
   const dh = fh * view.z;
   const frame = frameOf(item);
-  /** Screen points per source-image pixel, at the current zoom. */
-  const scale = dw / frame.w;
-  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const checkId = `chk${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  // The transform that takes the picture drawn at `view` to where `now` is.
+  const [move] = useState(() => ({
+    x: new Animated.Value(0),
+    y: new Animated.Value(0),
+    s: new Animated.Value(1),
+  }));
+  const follow = (v: { z: number; x: number; y: number }) => {
+    now.current = v;
+    const drawn = live.current.drawn;
+    move.x.setValue(v.x - drawn.x);
+    move.y.setValue(v.y - drawn.y);
+    move.s.setValue(v.z / drawn.z);
+  };
+  // Once drawn sharp at the new view, the transform goes back to nothing (same frame).
+  useLayoutEffect(() => {
+    now.current = view;
+    move.x.setValue(0);
+    move.y.setValue(0);
+    move.s.setValue(1);
+  }, [view, move]);
+  // The brush ring follows the finger without re-rendering.
+  const [ring] = useState(() => new Animated.ValueXY({ x: 0, y: 0 }));
+  const [ringOn, setRingOn] = useState(false);
 
   const fit = () => setView({ z: 1, x: (stage.w - fw) / 2, y: (stage.h - fh) / 2 });
 
   const live = useRef({
     frame,
-    scale,
-    view,
+    drawn: view,
     fw,
     fh,
     stage,
@@ -506,7 +543,9 @@ function EraseStage({
     onUpdate,
     onAbort,
   });
-  live.current = { frame, scale, view, fw, fh, stage, brush, mode, onBegin, onUpdate, onAbort };
+  live.current = { frame, drawn: view, fw, fh, stage, brush, mode, onBegin, onUpdate, onAbort };
+  /** Stroke updates are sent at most once per frame (each one redraws the eraser mask). */
+  const pending = useRef<number | null>(null);
   const cur = useRef<{ stroke: Stroke; lx: number; ly: number } | null>(null);
   /** Page position of the stage's top-left corner (to read every finger in stage points). */
   const origin = useRef({ x: 0, y: 0 });
@@ -516,30 +555,44 @@ function EraseStage({
 
   const responder = useMemo(() => {
     /** Stage point → source-image pixels (through the zoom, the crop frame, its rotation). */
+    /** Screen points per source-image pixel, at the current zoom. */
+    const scaleNow = () => (live.current.fw * now.current.z) / live.current.frame.w;
     const toImg = (x: number, y: number) => {
       const l = live.current;
-      const w = l.fw * l.view.z;
-      const h = l.fh * l.view.z;
-      return toImage(
-        l.frame,
-        (x - l.view.x - w / 2) / l.scale,
-        (y - l.view.y - h / 2) / l.scale
-      ) as number[];
+      const v = now.current;
+      const w = l.fw * v.z;
+      const h = l.fh * v.z;
+      const k = scaleNow();
+      return toImage(l.frame, (x - v.x - w / 2) / k, (y - v.y - h / 2) / k) as number[];
+    };
+    const flush = () => {
+      if (pending.current !== null) cancelAnimationFrame(pending.current);
+      pending.current = null;
+      if (cur.current) live.current.onUpdate(cur.current.stroke);
     };
     type T = { pageX: number; pageY: number };
     const pts = (touches: readonly T[]) =>
       touches.map((t) => ({ x: t.pageX - origin.current.x, y: t.pageY - origin.current.y }));
     const startPinch = (p: { x: number; y: number }[]) => {
-      const l = live.current;
+      const v = now.current;
       const mx = (p[0].x + p[1].x) / 2;
       const my = (p[0].y + p[1].y) / 2;
       pinch.current = {
         d: Math.max(1, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)),
-        z: l.view.z,
+        z: v.z,
         // The picture point under the fingers, in unzoomed picture points.
-        px: (mx - l.view.x) / l.view.z,
-        py: (my - l.view.y) / l.view.z,
+        px: (mx - v.x) / v.z,
+        py: (my - v.y) / v.z,
       };
+    };
+    /** Fingers up: last bit of stroke sent, and the zoomed picture drawn sharp. */
+    const end = () => {
+      flush();
+      cur.current = null;
+      pinch.current = null;
+      if (zooming.current) setView(now.current);
+      zooming.current = false;
+      setRingOn(false);
     };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -558,9 +611,10 @@ function EraseStage({
         const l = live.current;
         const x = n.locationX;
         const y = n.locationY;
-        const stroke: Stroke = { mode: l.mode, size: l.brush / l.scale, points: toImg(x, y) };
+        const stroke: Stroke = { mode: l.mode, size: l.brush / scaleNow(), points: toImg(x, y) };
         cur.current = { stroke, lx: x, ly: y };
-        setCursor({ x, y });
+        ring.setValue({ x, y });
+        setRingOn(true);
         l.onBegin(stroke);
       },
       onPanResponderMove: (e) => {
@@ -569,9 +623,11 @@ function EraseStage({
           // Two fingers: zoom around the point between them, and follow them.
           if (!zooming.current) {
             zooming.current = true;
+            if (pending.current !== null) cancelAnimationFrame(pending.current);
+            pending.current = null;
             if (cur.current) live.current.onAbort();
             cur.current = null;
-            setCursor(null);
+            setRingOn(false);
           }
           if (touches.length < 2) {
             pinch.current = null; // one finger left: wait until it is lifted
@@ -591,7 +647,7 @@ function EraseStage({
           const h = l.fh * z;
           const keepX = l.stage.w / 3;
           const keepY = l.stage.h / 3;
-          setView({
+          follow({
             z,
             x: clamp(mx - pc.px * z, keepX - w, l.stage.w - keepX),
             y: clamp(my - pc.py * z, keepY - h, l.stage.h - keepY),
@@ -601,35 +657,36 @@ function EraseStage({
         const c = cur.current;
         if (!c) return;
         const t = pts(touches)[0] ?? { x: c.lx, y: c.ly };
-        setCursor(t);
+        ring.setValue(t);
         if (Math.hypot(t.x - c.lx, t.y - c.ly) < 2) return;
         c.lx = t.x;
         c.ly = t.y;
         c.stroke = { ...c.stroke, points: [...c.stroke.points, ...toImg(t.x, t.y)] };
-        live.current.onUpdate(c.stroke);
+        if (pending.current === null) pending.current = requestAnimationFrame(flush);
       },
-      onPanResponderRelease: () => {
-        cur.current = null;
-        pinch.current = null;
-        zooming.current = false;
-        setCursor(null);
-      },
-      onPanResponderTerminate: () => {
-        cur.current = null;
-        pinch.current = null;
-        zooming.current = false;
-        setCursor(null);
-      },
+      onPanResponderRelease: () => end(),
+      onPanResponderTerminate: () => end(),
     });
   }, []);
 
   return (
     <View
-      style={{ width: stage.w, height: stage.h, overflow: 'hidden' }}
+      // On the web, the browser must not take two fingers for a page zoom.
+      style={[{ width: stage.w, height: stage.h, overflow: 'hidden' }, NO_BROWSER_GESTURES]}
       {...responder.panHandlers}
     >
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <View style={{ position: 'absolute', left: view.x, top: view.y, width: dw, height: dh }}>
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: view.x,
+            top: view.y,
+            width: dw,
+            height: dh,
+            transformOrigin: [0, 0, 0],
+            transform: [{ translateX: move.x }, { translateY: move.y }, { scale: move.s }],
+          }}
+        >
           <Svg width={dw} height={dh} style={StyleSheet.absoluteFill}>
             <Defs>
               <Pattern id={checkId} width={16} height={16} patternUnits="userSpaceOnUse">
@@ -642,17 +699,18 @@ function EraseStage({
           </Svg>
           <PosterImage item={item} width={dw} />
           <View style={[StyleSheet.absoluteFill, styles.eraseEdge]} />
-        </View>
-        {cursor && (
-          <View
+        </Animated.View>
+        {ringOn && (
+          <Animated.View
             style={[
               styles.cursor,
               {
-                left: cursor.x - brush / 2,
-                top: cursor.y - brush / 2,
+                left: -brush / 2,
+                top: -brush / 2,
                 width: brush,
                 height: brush,
                 borderRadius: brush / 2,
+                transform: ring.getTranslateTransform(),
               },
             ]}
           />

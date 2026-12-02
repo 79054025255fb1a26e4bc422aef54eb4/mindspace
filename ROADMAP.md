@@ -264,7 +264,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
 *Ajoutée le 2 décembre 2026 après la liste d'idées du test iPhone. Passe avant la suite de la phase 1 (compte en pause : il manque un service d'envoi d'e-mails).*
 - [x] **Images qui disparaissent à certains angles** (idée 8) : une image dont un coin passe derrière la caméra n'était plus dessinée du tout. Maintenant, près de la caméra, elle est dessinée en 6×6 morceaux et seuls ceux qui sont devant s'affichent (`tileQuad`, `posterMinDepth` dans `scene.ts`, `PosterTile` dans `BrainView.tsx`)
 - [ ] **Plafond buggé** (idée 8, suite) : à préciser avec une capture
-- [ ] **Gomme qui rame quand on zoome** (idée 1) : sortir le zoom et le trait de React (Reanimated + Skia)
+- [x] **Gomme qui rame quand on zoome** (idée 1) : l'image et son masque étaient redessinés jusqu'à ×6 à chaque mouvement. Maintenant le zoom suit les doigts par une simple transformation et l'image est redessinée nette une seule fois au lâcher ; le rond du pinceau ne fait plus de rendu ; le trait est envoyé au plus une fois par image
 - [ ] **Annuler / Rétablir** (idée 14) : deux boutons en haut à droite pendant qu'on construit, toutes les actions (poser, déplacer, taille, rotation, couches, retouche, supprimer)
 - [ ] **Poignées façon Canva sur l'image posée** (idée 15) : coins = agrandir / réduire, ⟳ reste en haut au milieu, côtés = recadrer (pas étirer : une photo étirée se déforme). Fluide, suit le doigt 1:1
 - [ ] **Profondeur des couches** (idée 11) : un curseur « Profondeur » décolle l'image du mur (effet livre pop-up), avec parallaxe quand on tourne ou qu'on penche le téléphone
