@@ -1,37 +1,15 @@
 /**
  * The globe as a GPU program (Skia runtime shader), the way map engines draw globes:
- * the land is drawn ONCE, flat (equirectangular), into a texture; then for every pixel of the
+ * the land is drawn ONCE, flat (equirectangular), into a texture (assets/globe-texture.png,
+ * made by scripts/make-globe-texture.js); then for every pixel of the
  * disc the GPU finds which point of the sphere it shows (inverse orthographic projection) and
  * reads the texture there. Turning or zooming only changes 5 numbers: nothing is recomputed on
  * the CPU while the globe moves.
  */
-import { geoEquirectangular, geoPath } from 'd3-geo';
-import { feature, mesh } from 'topojson-client';
-import countriesTopo from 'world-atlas/countries-50m.json';
 
 /** Size of the flat land texture (equirectangular: 2:1). */
 export const TEX_W = 4096;
 export const TEX_H = 2048;
-
-/**
- * SVG paths of the land and of the borders between countries, flat (cut properly at the date
- * line by d3). 1:50m detail: about 11 texture pixels per degree, the 1:110m outlines looked
- * like blobs once zoomed in.
- */
-export function flatMapPaths(): { land: string; borders: string } {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const topo = countriesTopo as any;
-  const proj = geoEquirectangular()
-    .scale(TEX_W / (2 * Math.PI))
-    .translate([TEX_W / 2, TEX_H / 2])
-    .precision(0.3);
-  const path = geoPath(proj).digits(1);
-  return {
-    land: path(feature(topo, topo.objects.countries)) ?? '',
-    // Only the lines between two countries (not the coasts).
-    borders: path(mesh(topo, topo.objects.countries, (a, b) => a !== b)) ?? '',
-  };
-}
 
 /**
  * For each pixel: inside the disc? which lon/lat? land or sea (texture red channel), a border

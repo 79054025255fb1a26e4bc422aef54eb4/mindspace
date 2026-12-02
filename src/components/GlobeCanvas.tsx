@@ -2,10 +2,8 @@ import {
   Canvas,
   Circle,
   createPicture,
-  drawAsImage,
   Fill,
   FilterMode,
-  Group,
   ImageShader,
   matchFont,
   MipmapMode,
@@ -15,15 +13,15 @@ import {
   RadialGradient,
   Shader,
   Skia,
-  SkImage,
+  useImage,
   vec,
 } from '@shopify/react-native-skia';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Platform } from 'react-native';
 import { SharedValue, useDerivedValue } from 'react-native-reanimated';
 import { GEO_LABELS, tierAlpha } from '../data/geoLabels';
 import { GlobeView, project, unit } from '../globe';
-import { flatMapPaths, GLOBE_SKSL, TEX_H, TEX_W } from '../globeShader';
+import { GLOBE_SKSL, TEX_H, TEX_W } from '../globeShader';
 import { Palette } from '../theme';
 
 export type GlobeCanvasProps = {
@@ -46,35 +44,10 @@ const rgba = (hex: string): number[] => {
 };
 
 /**
- * The flat map texture, drawn once per app launch and shared by every mount: land in the red
- * channel, borders between countries in the green one (added, so they don't erase the land).
+ * The flat map (land in red, borders in green), drawn once and for all by
+ * scripts/make-globe-texture.js: building it on the phone blocked the app for seconds.
  */
-let texture: Promise<SkImage | null> | null = null;
-const landTexture = () => {
-  if (!texture) {
-    const paths = flatMapPaths();
-    const land = Skia.Path.MakeFromSVGString(paths.land);
-    const borders = Skia.Path.MakeFromSVGString(paths.borders);
-    texture = land
-      ? drawAsImage(
-          <Group>
-            <Path path={land} color="#FF0000" />
-            {borders && (
-              <Path
-                path={borders}
-                color="#00FF00"
-                style="stroke"
-                strokeWidth={1.1}
-                blendMode="plus"
-              />
-            )}
-          </Group>,
-          { width: TEX_W, height: TEX_H }
-        )
-      : Promise.resolve(null);
-  }
-  return texture;
-};
+const TEXTURE = require('../../assets/globe-texture.png');
 
 /** Each name on the map, ready for the UI thread: its point on the sphere and its text width. */
 const LABEL_FONT = Platform.select({ ios: 'Helvetica Neue', default: 'sans-serif' });
@@ -96,16 +69,7 @@ export function GlobeCanvas({
   colors,
 }: GlobeCanvasProps) {
   const effect = useMemo(() => Skia.RuntimeEffect.Make(GLOBE_SKSL), []);
-  const [tex, setTex] = useState<SkImage | null>(null);
-  useEffect(() => {
-    let alive = true;
-    // A little after the first screen is up: building the map takes a few hundred ms of JS.
-    const t = setTimeout(() => landTexture().then((img) => alive && setTex(img)), 400);
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-  }, []);
+  const tex = useImage(TEXTURE);
 
   const ocean = useMemo(() => rgba(colors.ocean), [colors.ocean]);
   const ground = useMemo(() => rgba(colors.land), [colors.land]);
