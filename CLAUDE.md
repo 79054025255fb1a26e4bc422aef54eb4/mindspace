@@ -71,5 +71,6 @@ Chaque mot doit servir. Avant d'écrire un texte, demande-toi si on peut l'enlev
 
 ## Conventions
 - Écrans dans `src/screens/`, composants dans `src/components/`, données factices dans `src/data/mock.ts`.
+- Toute fenêtre qui monte du bas (paramètres, lieu, photos, commentaires, fiche sur la carte) se ferme en la tirant vers le bas : `DragSheet` + `SheetTop` (poignée + titre) dans `src/components/Sheet.tsx`.
 - Avant de dire qu'une tâche est finie : `npx tsc --noEmit`, `npm test` et `npx expo export -p web` doivent passer. Toute nouvelle règle du moteur (`scene.ts`, `crop.ts`, `layers.ts`, `place.ts`) a son test dans `src/__tests__/`.
 - Avancer par petites étapes, une fonctionnalité à la fois.

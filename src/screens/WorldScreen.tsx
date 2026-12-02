@@ -30,6 +30,7 @@ import {
   radiusForLevel,
 } from '../components/CityMap';
 import { Glass, GlassIcon, tap } from '../components/Glass';
+import { DragSheet, SheetTop } from '../components/Sheet';
 import { people } from '../data/mock';
 import { GlobeCanvas } from '../components/GlobeCanvas';
 import { GlobeView, project, unit } from '../globe';
@@ -432,20 +433,24 @@ function PersonSheet({ person, onClose }: { person: Person | null; onClose: () =
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={() => {}}>
-          <View style={styles.grip} />
-          <View style={{ alignItems: 'center', paddingBottom: 40 }}>
-            {!visiting && (
-              <BrainPost
-                person={person}
-                width={postW}
-                height={postW}
-                rounded
-                onOpen={() => setVisiting(true)}
-              />
-            )}
-          </View>
-        </Pressable>
+        <DragSheet onClose={onClose} style={{ alignSelf: 'stretch' }}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <SheetTop>
+              <View style={styles.grip} />
+            </SheetTop>
+            <View style={{ alignItems: 'center', paddingBottom: 40 }}>
+              {!visiting && (
+                <BrainPost
+                  person={person}
+                  width={postW}
+                  height={postW}
+                  rounded
+                  onOpen={() => setVisiting(true)}
+                />
+              )}
+            </View>
+          </Pressable>
+        </DragSheet>
       </Pressable>
       <BrainViewer person={visiting ? person : null} onClose={() => setVisiting(false)} />
     </Modal>

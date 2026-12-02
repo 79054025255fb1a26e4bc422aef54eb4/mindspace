@@ -17,6 +17,7 @@ import { useStyles, useTheme } from '../ThemeContext';
 import { MyPlace } from '../types';
 import { PrimaryButton, tap } from './Glass';
 import { LatLon, PlaceMap } from './PlaceMap';
+import { DragSheet, SheetTop } from './Sheet';
 
 type Status = 'locating' | 'denied' | 'error' | 'ready';
 
@@ -130,14 +131,16 @@ export function PlacePicker({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={st.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
-      <View style={st.sheet}>
-        <View style={st.grip} />
-        <View style={st.head}>
-          <Text style={st.title}>Ton lieu</Text>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fermer">
-            <Ionicons name="close" size={24} color={colors.ink} />
-          </Pressable>
-        </View>
+      <DragSheet onClose={onClose} style={st.sheet}>
+        <SheetTop>
+          <View style={st.grip} />
+          <View style={st.head}>
+            <Text style={st.title}>Ton lieu</Text>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fermer">
+              <Ionicons name="close" size={24} color={colors.ink} />
+            </Pressable>
+          </View>
+        </SheetTop>
         <Text style={st.text}>Pose un pin à moins de 5 km de toi.</Text>
 
         {status === 'ready' && center && chosen ? (
@@ -208,7 +211,7 @@ export function PlacePicker({
           </View>
         )}
         <Text style={[label, st.privacy]}>Ta position n’est jamais enregistrée</Text>
-      </View>
+      </DragSheet>
     </Modal>
   );
 }

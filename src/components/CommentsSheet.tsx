@@ -16,6 +16,7 @@ import { Palette, label, radius } from '../theme';
 import { useStyles, useTheme } from '../ThemeContext';
 import { Person } from '../types';
 import { tap } from './Glass';
+import { DragSheet, SheetTop } from './Sheet';
 
 /** Bottom sheet with every comment of a brain and a field to write one (when allowed). */
 export function CommentsSheet({ person, onClose }: { person: Person | null; onClose: () => void }) {
@@ -44,9 +45,11 @@ export function CommentsSheet({ person, onClose }: { person: Person | null; onCl
         style={styles.sheetWrap}
         pointerEvents="box-none"
       >
-        <View style={styles.sheet}>
-          <View style={styles.grip} />
-          <Text style={styles.title}>Commentaires</Text>
+        <DragSheet onClose={onClose} style={styles.sheet}>
+          <SheetTop>
+            <View style={styles.grip} />
+            <Text style={styles.title}>Commentaires</Text>
+          </SheetTop>
           <FlatList
             data={comments}
             keyExtractor={(c) => c.id}
@@ -101,7 +104,7 @@ export function CommentsSheet({ person, onClose }: { person: Person | null; onCl
                 : 'Seuls ses abonnés peuvent commenter'}
             </Text>
           )}
-        </View>
+        </DragSheet>
       </KeyboardAvoidingView>
     </Modal>
   );

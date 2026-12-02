@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { DragSheet, SheetTop } from './Sheet';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -67,16 +68,21 @@ export function ImageTray({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
-      <View style={[styles.sheet, { height: Math.round(height * 0.66), width: sheetW }]}>
-        <View style={styles.grip} />
-        <View style={styles.header}>
-          <Text style={styles.title}>Mes photos</Text>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fermer">
-            <Ionicons name="close" size={24} color={colors.ink} />
-          </Pressable>
-        </View>
+      <DragSheet
+        onClose={onClose}
+        style={[styles.sheet, { height: Math.round(height * 0.66), width: sheetW }]}
+      >
+        <SheetTop>
+          <View style={styles.grip} />
+          <View style={styles.header}>
+            <Text style={styles.title}>Mes photos</Text>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fermer">
+              <Ionicons name="close" size={24} color={colors.ink} />
+            </Pressable>
+          </View>
+        </SheetTop>
         <PhotosPage width={sheetW} busy={busy} onPick={pick} visible={visible} />
-      </View>
+      </DragSheet>
     </Modal>
   );
 }
