@@ -60,7 +60,36 @@ export const CityMap = forwardRef<
   const shown = useSharedValue(0);
   const fade = useAnimatedStyle(() => ({ opacity: shown.value }));
   // The map's own gestures win over the page swipe (like the globe's).
-  const native = useNativeGesture({ block: pager, disallowInterruption: true });
+  const native = useNativeGesture({ block: pager });
+
+  /**
+   * Touching someone. Three ways in, because a marker with its own view does not always report
+   * its taps (it depends on the platform and the map): the marker itself, the map's "marker
+   * pressed", and a plain tap on the map close to a bubble. The first one wins.
+   */
+  const lastPick = useRef(0);
+  const pick = (p: Person | undefined) => {
+    if (!p || Date.now() - lastPick.current < 500) return;
+    lastPick.current = Date.now();
+    onPick(p);
+  };
+  const pickNear = async (x: number, y: number) => {
+    const m = map.current;
+    if (!m) return;
+    let best: Person | undefined;
+    let bestD = 34; // px: the bubble and a bit around it
+    for (const p of people) {
+      try {
+        const pt = await m.pointForCoordinate({ latitude: p.lat, longitude: p.lon });
+        const d = Math.hypot(pt.x - x, pt.y - y);
+        if (d < bestD) {
+          bestD = d;
+          best = p;
+        }
+      } catch {}
+    }
+    pick(best);
+  };
 
   const leave = (r: Region) => {
     if (left.current) return;
@@ -109,16 +138,22 @@ export const CityMap = forwardRef<
             }, 250);
           }}
           onRegionChangeComplete={check}
+          onMarkerPress={(e) => pick(people.find((p) => p.id === e.nativeEvent.id))}
+          onPress={(e) => {
+            const { position } = e.nativeEvent;
+            if (position) pickNear(position.x, position.y);
+          }}
         >
           {people.map((p) => (
             <Marker
               key={p.id}
+              identifier={p.id}
               coordinate={{ latitude: p.lat, longitude: p.lon }}
               anchor={{ x: 0.5, y: 0.5 }}
               tracksViewChanges={false}
-              onPress={() => onPick(p)}
+              onPress={() => pick(p)}
             >
-              <Bubble person={p} me={p.id === meId} />
+              <Bubble person={p} me={p.id === meId} dark={dark} />
             </Marker>
           ))}
         </MapView>
@@ -128,14 +163,14 @@ export const CityMap = forwardRef<
 });
 
 /** A person on the map: the same white bubble as on the globe, with their name under it. */
-function Bubble({ person, me }: { person: Person; me: boolean }) {
+function Bubble({ person, me, dark }: { person: Person; me: boolean; dark: boolean }) {
   return (
     <View style={st.wrap} accessibilityLabel={`Cerveau de ${person.name}`}>
       <View style={[st.bubble, me && st.me]}>
         <Text style={st.initial}>{person.name[0].toUpperCase()}</Text>
         <View style={st.dot} />
       </View>
-      <Text style={st.name} numberOfLines={1}>
+      <Text style={[st.name, dark && st.nameDark]} numberOfLines={1}>
         {person.name}
       </Text>
     </View>
@@ -180,4 +215,6 @@ const st = StyleSheet.create({
     textShadowColor: '#FFFFFF',
     textShadowRadius: 3,
   },
+  // On the dark map: white name with a dark outline (like the globe's names).
+  nameDark: { color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.85)' },
 });
