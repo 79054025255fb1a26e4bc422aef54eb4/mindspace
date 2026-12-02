@@ -128,7 +128,7 @@ src/
 - [ ] **Bouton « Ranger pour moi »** : répartit les images sur les murs à hauteur des yeux, espacement équilibré
 - [ ] **Import multiple** : choisis 6 photos → cerveau composé automatiquement en 10 s
 - [ ] **Aimantation** : les images s'accrochent à la hauteur des yeux, au centre d'un mur, alignées avec leurs voisines (petite vibration à chaque accroche)
-- [ ] **Annuler / Rétablir**
+- [x] **Annuler / Rétablir** (phase 0 bis)
 - [ ] **Publication qui fait plaisir** : animation, vibration, « ton cerveau est en ligne », lien prêt à partager
 - [ ] **Carte de partage** : image (puis courte vidéo qui tourne à 360°) pour les stories Insta / TikTok
 
@@ -265,7 +265,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
 - [x] **Images qui disparaissent à certains angles** (idée 8) : une image dont un coin passe derrière la caméra n'était plus dessinée du tout. Maintenant, près de la caméra, elle est dessinée en 6×6 morceaux et seuls ceux qui sont devant s'affichent (`tileQuad`, `posterMinDepth` dans `scene.ts`, `PosterTile` dans `BrainView.tsx`)
 - [ ] **Plafond buggé** (idée 8, suite) : à préciser avec une capture
 - [x] **Gomme qui rame quand on zoome** (idée 1) : l'image et son masque étaient redessinés jusqu'à ×6 à chaque mouvement. Maintenant le zoom suit les doigts par une simple transformation et l'image est redessinée nette une seule fois au lâcher ; le rond du pinceau ne fait plus de rendu ; le trait est envoyé au plus une fois par image
-- [ ] **Annuler / Rétablir** (idée 14) : deux boutons en haut à droite pendant qu'on construit, toutes les actions (poser, déplacer, taille, rotation, couches, retouche, supprimer)
+- [x] **Annuler / Rétablir** (idée 14) : ↶ ↷ sous « Partager » dès la première modification ; poser, déplacer, taille, rotation, couches, retouche, supprimer, taille de la salle ; les réglages faits d'affilée sur une même image comptent pour un pas ; 50 pas (`src/history.ts`, testé)
 - [ ] **Poignées façon Canva sur l'image posée** (idée 15) : coins = agrandir / réduire, ⟳ reste en haut au milieu, côtés = recadrer (pas étirer : une photo étirée se déforme). Fluide, suit le doigt 1:1
 - [ ] **Profondeur des couches** (idée 11) : un curseur « Profondeur » décolle l'image du mur (effet livre pop-up), avec parallaxe quand on tourne ou qu'on penche le téléphone
 - **Fini quand** : construire un cerveau ne bloque jamais (pas d'image qui disparaît, pas de saccade, toute erreur se rattrape en un tap).

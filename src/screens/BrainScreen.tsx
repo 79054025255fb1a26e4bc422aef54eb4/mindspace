@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { BrainView } from '../components/BrainView';
-import { Glass, GlassButton, PrimaryButton, tap } from '../components/Glass';
+import { Glass, GlassButton, GlassIcon, PrimaryButton, tap } from '../components/Glass';
 import { ImageEditor } from '../components/ImageEditor';
 import { Slider } from '../components/Slider';
 import { recenterCamera, resetCamera, useCamera } from '../camera';
@@ -44,6 +44,10 @@ export function BrainScreen() {
     updateWallUri,
     setBaked,
     setPlace,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
   } = useBrain();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: Item; isNew: boolean } | null>(null);
@@ -174,7 +178,33 @@ export function BrainScreen() {
             </View>
           </Glass>
         </Pressable>
-        <GlassButton label={copied ? 'Lien copié ✓' : 'Partager'} onPress={share} />
+        <View style={styles.headerRight} pointerEvents="box-none">
+          <GlassButton label={copied ? 'Lien copié ✓' : 'Partager'} onPress={share} />
+          {(canUndo || canRedo) && (
+            <View style={styles.history}>
+              <GlassIcon
+                ionicon="arrow-undo"
+                size={38}
+                label="Annuler"
+                disabled={!canUndo}
+                onPress={() => {
+                  tap('light');
+                  undo();
+                }}
+              />
+              <GlassIcon
+                ionicon="arrow-redo"
+                size={38}
+                label="Rétablir"
+                disabled={!canRedo}
+                onPress={() => {
+                  tap('light');
+                  redo();
+                }}
+              />
+            </View>
+          )}
+        </View>
       </View>
 
       <View style={styles.bottom} pointerEvents="box-none">
@@ -324,9 +354,11 @@ const makeStyles = (c: Palette) =>
       right: 16,
       flexDirection: 'row',
       justifyContent: 'space-between',
-      alignItems: 'center',
+      alignItems: 'flex-start',
     },
     titleCard: { paddingHorizontal: 16, paddingVertical: 10, gap: 3 },
+    headerRight: { alignItems: 'flex-end', gap: 10 },
+    history: { flexDirection: 'row', gap: 8 },
     title: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5, color: c.ink },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: accent },

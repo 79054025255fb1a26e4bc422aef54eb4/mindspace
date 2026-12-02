@@ -170,26 +170,42 @@ export function PrimaryButton({
 /** Round glass icon button (e.g. +, −, ✕). */
 export function GlassIcon({
   icon,
+  ionicon,
   onPress,
   size = 46,
   label,
   blur,
+  disabled,
 }: {
-  icon: string;
+  /** A character (« + », « − »)… */
+  icon?: string;
+  /** …or an Ionicons name. */
+  ionicon?: React.ComponentProps<typeof Ionicons>['name'];
   onPress?: () => void;
   size?: number;
   label?: string;
   blur?: boolean;
+  disabled?: boolean;
 }) {
   const { colors } = useTheme();
   return (
-    <Bouncy onPress={onPress} accessibilityLabel={label}>
+    <Bouncy onPress={disabled ? undefined : onPress} accessibilityLabel={label}>
       <Glass
         radius={size / 2}
         blur={blur}
-        style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
+        style={{
+          width: size,
+          height: size,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: disabled ? 0.4 : 1,
+        }}
       >
-        <Text style={{ fontSize: size * 0.42, color: colors.ink }}>{icon}</Text>
+        {ionicon ? (
+          <Ionicons name={ionicon} size={size * 0.46} color={colors.ink} />
+        ) : (
+          <Text style={{ fontSize: size * 0.42, color: colors.ink }}>{icon}</Text>
+        )}
       </Glass>
     </Bouncy>
   );

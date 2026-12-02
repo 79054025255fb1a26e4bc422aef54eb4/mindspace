@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NativeGesture } from 'react-native-gesture-handler';
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { defaultBrain } from './data/mock';
 import { bakeKey } from './bake';
+import { emptyHistory, record, redo, undo } from './history';
 import { moveLayer } from './layers';
 import { clamp, clampOnWall, wallHit } from './scene';
 import { Brain, Item, RoomSize, LAYOUT, roomDims, roomDimsV1, MyPlace } from './types';
@@ -27,6 +28,11 @@ type BrainStore = {
   setPlace: (place: MyPlace) => void;
   /** Attaches a baked picture, only if the item still looks like what was captured. */
   setBaked: (id: string, baked: { uri: string; key: string }) => void;
+  /** Undo / redo the last changes made while building (see history.ts). */
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
 };
 
 const Ctx = createContext<BrainStore | null>(null);
@@ -94,6 +100,31 @@ function migrate(b: Brain): Brain {
 export function BrainProvider({ children }: { children: React.ReactNode }) {
   const [brain, setBrain] = useState<Brain>(defaultBrain);
   const [ready, setReady] = useState(false);
+  /** The brain as it is right now (ahead of React state when several changes come at once). */
+  const now = useRef(brain);
+  now.current = brain;
+  const history = useRef(emptyHistory());
+  /** Bumped when the history changes, so the ↶ ↷ buttons know. */
+  const [, setVersion] = useState(0);
+
+  /** A change made by the person: a step that « Annuler » can undo. */
+  const edit = (key: string, change: (b: Brain) => Brain) => {
+    const before = now.current;
+    const next = change(before);
+    if (next === before) return;
+    history.current = record(history.current, before, key, Date.now());
+    now.current = next;
+    setBrain(next);
+    setVersion((v) => v + 1);
+  };
+  const travel = (step: typeof undo) => {
+    const r = step(history.current, now.current);
+    if (!r) return;
+    history.current = r.h;
+    now.current = r.brain;
+    setBrain(r.brain);
+    setVersion((v) => v + 1);
+  };
 
   // Load once, then save on every change.
   useEffect(() => {
@@ -118,19 +149,28 @@ export function BrainProvider({ children }: { children: React.ReactNode }) {
       ready,
       // Changing the room size keeps every image on its wall, nudged back inside if needed.
       setSize: (size) =>
-        setBrain((b) => ({
-          ...b,
-          size,
-          items: b.items.map((i) => clampOnWall({ ...b, size }, i)),
-        })),
-      addItem: (item) => setBrain((b) => ({ ...b, items: [...b.items, item] })),
+        edit('size', (b) =>
+          b.size === size
+            ? b
+            : { ...b, size, items: b.items.map((i) => clampOnWall({ ...b, size }, i)) }
+        ),
+      addItem: (item) => edit(`add:${item.id}`, (b) => ({ ...b, items: [...b.items, item] })),
       updateItem: (item) =>
-        setBrain((b) => ({
+        edit(`item:${item.id}`, (b) => ({
           ...b,
           items: b.items.map((i) => (i.id === item.id ? clampOnWall(b, item) : i)),
         })),
-      removeItem: (id) => setBrain((b) => ({ ...b, items: b.items.filter((i) => i.id !== id) })),
-      moveLayer: (id, dir) => setBrain((b) => ({ ...b, items: moveLayer(b.items, id, dir) })),
+      removeItem: (id) =>
+        edit(`remove:${id}`, (b) => ({ ...b, items: b.items.filter((i) => i.id !== id) })),
+      moveLayer: (id, dir) =>
+        edit(`layer:${id}:${dir}`, (b) => {
+          const items = moveLayer(b.items, id, dir);
+          return items === b.items ? b : { ...b, items };
+        }),
+      undo: () => travel(undo),
+      redo: () => travel(redo),
+      canUndo: history.current.past.length > 0,
+      canRedo: history.current.future.length > 0,
       setPlace: (place) => setBrain((b) => ({ ...b, place })),
       setBaked: (id, baked) =>
         setBrain((b) => ({

@@ -24,6 +24,7 @@ Trois écrans côte à côte, navigation par swipe (style Snapchat), ouverture s
   - Rotation de l'affiche sur sa face (`angle` de l'`Item`) : **poignée ⟳ au-dessus de l'image sélectionnée** (façon Canva), à deux doigts posés sur l'image sélectionnée (tourner + pincer pour la taille, aimanté à 0/90°), ou curseur « Rotation ». À deux doigts ailleurs, on avance dans la salle.
   - Couches : « Devant » / « Derrière » font passer l'image au-dessus / au-dessous de la prochaine image qu'elle chevauche vraiment (l'ordre de `items` = l'ordre d'affichage, `src/layers.ts`).
   - Taille de la salle : petite / moyenne / grande (réduites : la grande = l'ancienne moyenne, `layout` 2 ; les anciens cerveaux sont mis à l'échelle au chargement). **Pas de choix de couleur** (retiré à la demande).
+  - **Annuler / Rétablir** (↶ ↷ sous « Partager ») : chaque action de construction est un pas (`src/history.ts`, appelé par `edit()` dans `src/store.tsx`) ; les réglages d'affilée sur une même image (< 0,8 s) n'en font qu'un ; les copies légères, images figées et le lieu ne sont pas des pas.
   - Ludique : apparition avec rebond, retours haptiques, boutons qui rebondissent, élan quand on tourne.
 
 Bouton **paramètres** rond en haut à gauche (halo gris, pastille graphite, roue blanche) : apparence **Auto / Clair / Sombre**. En **mode sombre** toute l'interface s'inverse (palettes dans `src/theme.ts`, `useTheme()` / `useStyles()` dans `src/ThemeContext.tsx`) mais **l'intérieur des cerveaux reste une salle blanche** (couleurs d'intérieur : plus tard, sans doute avec l'abonnement).
