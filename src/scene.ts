@@ -514,7 +514,6 @@ export function itemPoint(brain: Brain, item: Item, grow: number, fx: number, fy
 
 /**
  * How far in front of the camera the image's closest corner is (meters, negative = behind).
- * Close to 0 or below, the image is drawn in pieces (tileQuad) instead of in one go.
  */
 export function posterMinDepth(cam: Camera, brain: Brain, item: Item, grow = 1) {
   'worklet';
@@ -522,6 +521,32 @@ export function posterMinDepth(cam: Camera, brain: Brain, item: Item, grow = 1) 
   let min = Infinity;
   for (let i = 0; i < 4; i++) min = Math.min(min, toCam(cam, corners[i])[2]);
   return min;
+}
+
+/**
+ * Does this image need to be drawn in pieces (tileQuad)? Only when it is partly in front of
+ * you and partly behind (or almost), AND the part in front shows on screen: an image entirely
+ * behind you, or beside you out of view, is simply hidden. (Drawing every such image in
+ * pieces made the room slow and crashed it: dozens of copies of each picture.)
+ * `margin` (m): how close to the camera plane counts as "almost behind".
+ */
+export function posterNeedsPieces(v: View, cam: Camera, brain: Brain, item: Item, margin: number) {
+  'worklet';
+  const corners = itemCorners(brain, item, 1);
+  let min = Infinity;
+  let max = -Infinity;
+  let shown = false;
+  for (let i = 0; i < 4; i++) {
+    const q = toCam(cam, corners[i]);
+    min = Math.min(min, q[2]);
+    max = Math.max(max, q[2]);
+    if (q[2] >= NEAR) {
+      const x = v.cx + (q[0] * v.f) / q[2];
+      const y = v.cy - (q[1] * v.f) / q[2];
+      if (x > -v.w * 0.5 && x < v.w * 1.5 && y > -v.h * 0.5 && y < v.h * 1.5) shown = true;
+    }
+  }
+  return min < NEAR + margin && max > NEAR && shown;
 }
 
 /**

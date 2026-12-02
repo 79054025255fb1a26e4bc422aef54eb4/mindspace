@@ -38,8 +38,7 @@ import {
   PITCH_MAX,
   PITCH_MIN,
   POSTER_W,
-  NEAR,
-  posterMinDepth,
+  posterNeedsPieces,
   posterQuad,
   quadMatrix,
   tileQuad,
@@ -136,14 +135,15 @@ const PosterContent = memo(function PosterContent({
 });
 
 /**
- * An image close to the camera (over your head on the ceiling, under your feet, a wall you walk
- * up to) is drawn as TILES × TILES pieces, each with its own perspective: the pieces behind you
- * are skipped, the rest still shows. Far from the camera it is one piece (much cheaper).
- * Hysteresis so it does not flip back and forth: pieces under SPLIT_IN m, one piece over SPLIT_OUT.
+ * An image partly behind you but partly on screen (over your head on the ceiling, under your
+ * feet, beside you at the edge of the screen) is drawn as TILES × TILES pieces, each with its
+ * own perspective: the pieces behind you are skipped, the rest still shows. Every other image
+ * is one piece (much cheaper). See posterNeedsPieces. Hysteresis so it does not flip back and
+ * forth: pieces from SPLIT_IN m from the camera plane, one piece again past SPLIT_OUT.
  */
-const TILES = 6;
-const SPLIT_IN = NEAR + 0.6;
-const SPLIT_OUT = NEAR + 1.0;
+const TILES = 5;
+const SPLIT_IN = 0.3;
+const SPLIT_OUT = 0.6;
 
 /** One image on a wall: its 4 corners are projected and the view is warped there, on the UI thread. */
 const Poster = memo(function Poster({
@@ -178,10 +178,9 @@ const Poster = memo(function Poster({
     () => {
       const d = dragged.value;
       const it = d && d.id === item.id ? d : item;
-      return posterMinDepth(cam.value, room, it, grow.value);
+      return posterNeedsPieces(v, cam.value, room, it, splitSV.value ? SPLIT_OUT : SPLIT_IN);
     },
-    (depth) => {
-      const want = splitSV.value ? depth < SPLIT_OUT : depth < SPLIT_IN;
+    (want) => {
       if (want !== splitSV.value) {
         splitSV.value = want;
         scheduleOnRN(setSplit, want);

@@ -10,6 +10,7 @@ import {
   itemCorners,
   itemPoint,
   posterMinDepth,
+  posterNeedsPieces,
   posterQuad,
   project,
   quadMatrix,
@@ -241,5 +242,41 @@ describe('images that pass over your head are drawn in pieces', () => {
       expect(b[i].x).toBeCloseTo(p.x, 6);
       expect(b[i].y).toBeCloseTo(p.y, 6);
     });
+  });
+});
+
+describe('only images partly behind you AND on screen are drawn in pieces', () => {
+  const brain = brainOf('M');
+  // A full room: 3 images per wall, plus floor and ceiling.
+  const full = [
+    ...(['north', 'east', 'south', 'west'] as const).flatMap((w) =>
+      [-1.5, 0, 1.5].map((u) => itemOn(w, u, 1.6, { size: 0.9 }))
+    ),
+    itemOn('floor', 0, 0.5, { size: 1.4 }),
+    itemOn('ceiling', 0, -0.4, { size: 2.2 }),
+  ];
+
+  test.each([
+    [0, 0],
+    [1, 0],
+    [2.5, 0.3],
+    [0, 1.1],
+    [0, -1.1],
+  ])('yaw %s, pitch %s: a few images at most', (yaw, pitch) => {
+    const cam = cameraFor({ yaw, pitch, dolly: 0 }, { x: 0, y: 0 }, brain);
+    const n = full.filter((it) => posterNeedsPieces(view, cam, brain, it, 0.6)).length;
+    expect(n).toBeLessThanOrEqual(3);
+  });
+
+  test('an image entirely behind you is never drawn in pieces', () => {
+    const cam = cameraFor({ yaw: 0, pitch: 0, dolly: 0 }, { x: 0, y: 0 }, brain);
+    expect(posterNeedsPieces(view, cam, brain, itemOn('south', 0, 1.6), 0.6)).toBe(false);
+  });
+
+  test('the image over your head, seen from below, is', () => {
+    const cam = cameraFor({ yaw: 0, pitch: 0.35, dolly: 0 }, { x: 0, y: 0 }, brain);
+    expect(
+      posterNeedsPieces(view, cam, brain, itemOn('ceiling', 0, -0.4, { size: 2.2 }), 0.6)
+    ).toBe(true);
   });
 });
