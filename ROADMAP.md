@@ -195,7 +195,7 @@ src/
 
 - [x] Branche `main` par défaut
 - [x] ESLint + Prettier
-- [ ] Tests unitaires du moteur (projection, murs, homographie) : c'est là que les bugs seraient invisibles
+- [x] Tests unitaires du moteur : `npm test` (Jest + jest-expo, `src/__tests__/`) : faces de la boîte jamais en miroir, doigt → mur = inverse exact de la projection, images toujours entières sur leur face, aimant des coins, déformation en perspective, caméra qui ne traverse pas les murs, recadrage, couches, lieu (cercle de 5 km, pin exact, nom de ville) ; lancés par la CI (projection, murs, homographie) : c'est là que les bugs seraient invisibles
 - [ ] Tests de parcours (Maestro) : créer un compte, coller une image, publier
 - [ ] GitHub Actions : typecheck + lint + tests + build web à chaque PR
 - [ ] EAS Build → TestFlight pour tester sans câble ni Expo Go
@@ -249,7 +249,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
   - [x] Nom du lieu dans « Mon cerveau » (plus de « Lieu choisi ») : nom du lieu touché sur la carte (« Tour Eiffel ») ou de la ville, retrouvé aussi pour les anciens pins ; règle d'écriture façon Apple dans `CLAUDE.md` et tous les textes raccourcis
 - [x] `main` comme branche par défaut
 - [x] ESLint/Prettier, CI de base (typecheck, lint, format, build web)
-- [ ] Tests unitaires du moteur
+- [x] Tests unitaires du moteur : `npm test` (Jest + jest-expo, `src/__tests__/`) : faces de la boîte jamais en miroir, doigt → mur = inverse exact de la projection, images toujours entières sur leur face, aimant des coins, déformation en perspective, caméra qui ne traverse pas les murs, recadrage, couches, lieu (cercle de 5 km, pin exact, nom de ville) ; lancés par la CI
 - [x] Passage à Expo Router : `src/app/_layout.tsx` (fournisseurs), `src/app/index.tsx` (les 3 pages), `src/app/[handle].tsx` (lien `mindspace://@pseudo` ou `/@pseudo` sur le web → ouvre le cerveau ; pseudo inconnu → accueil)
 - [x] Décisions ouvertes (section 11)
 - **Fini quand** : le prototype tourne sans bug connu sur ton iPhone et la CI est verte.

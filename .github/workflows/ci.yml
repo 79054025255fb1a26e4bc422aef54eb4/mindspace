@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   check:
-    name: Typecheck, lint, format, build web
+    name: Typecheck, lint, format, tests, build web
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -33,6 +33,9 @@ jobs:
 
       - name: Format
         run: npm run format:check
+
+      - name: Tests du moteur
+        run: npm test -- --ci
 
       - name: Build web
         run: npm run web:export
