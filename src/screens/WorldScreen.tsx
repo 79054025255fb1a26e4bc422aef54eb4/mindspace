@@ -361,7 +361,7 @@ export function WorldScreen() {
 
       <View style={styles.bottom} pointerEvents="none">
         <Glass radius={999} blur={false} style={styles.privacy}>
-          <Text style={label}>Lieux approximatifs · jamais de position exacte</Text>
+          <Text style={label}>Des lieux choisis · jamais la vraie position</Text>
         </Glass>
       </View>
 

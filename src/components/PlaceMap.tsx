@@ -12,6 +12,8 @@ export type PlaceMapProps = {
   /** The point you are choosing (always inside the circle). */
   value: LatLon;
   onChange: (p: LatLon) => void;
+  /** False until you put the pin yourself (it is never put on your position for you). */
+  showPin?: boolean;
   height: number;
   width: number;
 };
@@ -21,7 +23,7 @@ export type PlaceMapProps = {
  * pin you drag, or touch the map to put it there. The pin can never leave the circle.
  */
 export function PlaceMap(props: PlaceMapProps) {
-  const { center, value, onChange, height, width } = props;
+  const { center, value, onChange, showPin = true, height, width } = props;
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   // A map that has not shown anything after a few seconds (no network, no map service…): the
@@ -49,7 +51,8 @@ export function PlaceMap(props: PlaceMapProps) {
         longitudeDelta: lonDelta,
       }}
       showsUserLocation={false}
-      showsPointsOfInterests={false}
+      // Places help choose a spot that means something (a café, a park, a monument).
+      showsPointsOfInterests
       rotateEnabled={false}
       pitchEnabled={false}
       onPress={(e) => set(e.nativeEvent.coordinate)}
@@ -61,12 +64,14 @@ export function PlaceMap(props: PlaceMapProps) {
         strokeWidth={2}
         fillColor="rgba(91,124,255,0.10)"
       />
-      <Marker
-        coordinate={{ latitude: value.lat, longitude: value.lon }}
-        draggable
-        pinColor={accent}
-        onDragEnd={(e) => set(e.nativeEvent.coordinate)}
-      />
+      {showPin && (
+        <Marker
+          coordinate={{ latitude: value.lat, longitude: value.lon }}
+          draggable
+          pinColor={accent}
+          onDragEnd={(e) => set(e.nativeEvent.coordinate)}
+        />
+      )}
     </MapView>
   );
 }

@@ -65,7 +65,7 @@ src/
 
 | Table | Contenu |
 |---|---|
-| `profiles` | pseudo (unique), nom, avatar, ville affichée, point choisi sur la carte (approximatif), statut, privé/public |
+| `profiles` | pseudo (unique), nom, avatar, ville affichée, pin choisi sur la carte (posé par l'utilisateur, jamais sa position), statut, privé/public |
 | `brains` | propriétaire, titre, taille de salle, statut (**brouillon** / **publié**), date de publication, miniature, réglage des commentaires. **Un seul cerveau publié par personne** (contrainte en base), un nombre limité de brouillons |
 | `brain_items` | cerveau, image, mur, position, hauteur, taille, format, découpe, recadrage, ordre, type (image / texte / sticker) |
 | `assets` | fichiers uploadés : chemin, dimensions, miniature, blurhash, statut de modération |
@@ -95,7 +95,8 @@ src/
 
 **Localisation**
 - [x] Position lue **une seule fois**, en précision basse, sur le téléphone, **jamais enregistrée** : elle sert seulement à proposer un point dans un rayon de 5 km (≈ Paris) ; l'utilisateur pose lui-même son point (« Mon cerveau » → « Où est ton cerveau ? »), qui reste tant qu'il ne le change pas (même en voyage)
-- [ ] Le serveur arrondit / floute le point (≈ 1 km) avant de l'enregistrer *(déjà arrondi à 0,01° sur le téléphone)*
+- [x] **Pin exact (décidé)** : le pin reste pile où on le pose (un lieu iconique, un café, un parc), plus d'arrondi à 1 km. Garde-fous : il n'est jamais posé à sa place sur sa position (il faut toucher la carte), et un avertissement s'affiche s'il est à moins de 300 m de là où on est (« ne le mets pas chez toi »)
+- [ ] Côté serveur : refuser un pin posé exactement sur la position lue (pas possible tant que la position ne quitte pas le téléphone : à revoir avec Supabase)
 - [ ] Option « invisible sur la carte »
 
 **Modération** (obligatoire pour l'App Store dès qu'il y a du contenu public)
@@ -276,7 +277,7 @@ Durées indicatives à quelques heures par semaine avec Claude.
 - **Fini quand** : 30 bêta-testeurs s'abonnent entre eux et aucun contenu signalé ne reste en ligne plus de 24 h.
 
 ### Phase 4 — Le monde · ~2 semaines
-- [ ] Choisir son point (approximatif, floute côté serveur, option invisible)
+- [ ] Choisir son pin (exact, avertissement près de chez soi, option invisible)
 - [ ] Vrais cerveaux sur le globe, regroupés quand ils sont nombreux
 - **Fini quand** : je trouve des cerveaux près de chez moi sans que personne ne puisse deviner son adresse.
 

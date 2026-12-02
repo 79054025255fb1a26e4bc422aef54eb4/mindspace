@@ -1,8 +1,10 @@
 /**
  * Choosing "where my brain is": a point around you, never your exact position.
  * - your position is read once, at low accuracy (a few km), only on the phone, never saved;
- * - you pick a point within PLACE_RADIUS of it;
- * - only that point is kept, rounded to ~1 km (0.01°).
+ * - you put a pin yourself within PLACE_RADIUS of it (a spot that means something to you: a
+ *   café, a park, a monument…); it is never placed for you, and a warning shows if it is very
+ *   close to where you are;
+ * - only that pin is kept, exactly where you put it.
  */
 
 /** About the size of Paris. */
@@ -30,10 +32,13 @@ export function keepInside(
   return { lat: center.lat + (p.lat - center.lat) * k, lon: center.lon + (p.lon - center.lon) * k };
 }
 
-/** ~1 km grid: what is kept never says where exactly you stood. */
-export const roundPlace = (p: { lat: number; lon: number }) => ({
-  lat: Math.round(p.lat * 100) / 100,
-  lon: Math.round(p.lon * 100) / 100,
+/** A pin this close (m) to where you are might be your home: the picker warns. */
+export const NEAR_YOU_M = 300;
+
+/** What is kept: the pin where you put it (5 decimals ≈ 1 m, no more digits than that). */
+export const pinPlace = (p: { lat: number; lon: number }) => ({
+  lat: Math.round(p.lat * 1e5) / 1e5,
+  lon: Math.round(p.lon * 1e5) / 1e5,
 });
 
 /** "Séoul, Corée du Sud" from what the phone's geocoder knows about a point. */

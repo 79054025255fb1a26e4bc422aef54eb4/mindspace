@@ -58,7 +58,7 @@ export type Brain = {
 };
 
 /**
- * A place chosen by its owner within ~5 km of where they were when choosing (rounded to ~1 km).
+ * A place chosen by its owner within ~5 km of where they were when choosing (the pin exactly where they put it, never their own position).
  * It stays as long as they want (back from holidays in Korea, it still says Korea) until they
  * choose again, e.g. for a new post.
  */

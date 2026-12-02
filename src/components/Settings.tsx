@@ -118,7 +118,7 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
           <View style={st.card}>
             <Row
               icon="location-outline"
-              text="Ta position exacte n’est jamais lue ni enregistrée : sur la carte, c’est toi qui choisis un lieu approximatif."
+              text="Ta position n’est jamais enregistrée : sur la carte, c’est toi qui poses ton pin, sur un lieu qui te ressemble (pas chez toi)."
             />
             <Row
               icon="image-outline"

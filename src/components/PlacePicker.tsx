@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { distanceM, keepInside, PLACE_RADIUS_M, placeLabel, roundPlace } from '../place';
+import { distanceM, keepInside, NEAR_YOU_M, PLACE_RADIUS_M, pinPlace, placeLabel } from '../place';
 import { label, Palette, radius } from '../theme';
 import { useStyles, useTheme } from '../ThemeContext';
 import { MyPlace } from '../types';
@@ -21,9 +21,11 @@ import { LatLon, PlaceMap } from './PlaceMap';
 type Status = 'locating' | 'denied' | 'error' | 'ready';
 
 /**
- * "Where is my brain?": pick a point within ~5 km of where you are now. Your position is read
- * once, at low accuracy, and never saved; only the chosen point is kept, rounded to ~1 km. It
- * stays until you change it (back home from Korea, your brain still says Korea).
+ * "Where is my brain?": put a pin on a spot that means something to you, within ~5 km of where
+ * you are now. Your position is read once, at low accuracy, and never saved; the pin is never
+ * put there for you (you have to place it), and a warning shows when it is very close to you.
+ * Only the pin is kept, exactly where you put it, until you change it (back home from Korea,
+ * your brain still says Korea).
  */
 export function PlacePicker({
   visible,
@@ -43,6 +45,8 @@ export function PlacePicker({
   const [center, setCenter] = useState<LatLon | null>(null);
   const [chosen, setChosen] = useState<LatLon | null>(null);
   const [name, setName] = useState<string | null>(null);
+  /** The pin was put by you (touch or drag): until then there is nothing to save. */
+  const [placed, setPlaced] = useState(false);
   /** Bumped by « Réessayer ». */
   const [attempt, setAttempt] = useState(0);
 
@@ -76,9 +80,11 @@ export function PlacePicker({
         }
         const here = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         setCenter(here);
-        // Keep the current point if it is around here, else start in the middle.
+        // Keep the current pin if it is around here. Otherwise the map opens on where you are
+        // but with no pin to save: you put it yourself (never your position by default).
         const keep = current && distanceM(here, current) <= PLACE_RADIUS_M;
         setChosen(keep ? { lat: current!.lat, lon: current!.lon } : here);
+        setPlaced(!!keep);
         setStatus('ready');
       } catch {
         if (alive) setStatus('error');
@@ -111,6 +117,7 @@ export function PlacePicker({
   }, [chosen]);
 
   const km = center && chosen ? distanceM(center, chosen) / 1000 : 0;
+  const nearYou = placed && km * 1000 < NEAR_YOU_M;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -124,8 +131,8 @@ export function PlacePicker({
           </Pressable>
         </View>
         <Text style={st.text}>
-          Choisis un point jusqu’à 5 km autour de toi. Il reste là tant que tu ne le changes pas,
-          même si tu voyages.
+          Pose ton pin sur un endroit qui te ressemble, jusqu’à 5 km autour de toi. Il reste là tant
+          que tu ne le changes pas, même si tu voyages.
         </Text>
 
         {status === 'ready' && center && chosen ? (
@@ -133,29 +140,49 @@ export function PlacePicker({
             <PlaceMap
               center={center}
               value={chosen}
+              showPin={placed}
               onChange={(p) => {
                 tap('select');
                 setChosen(p);
+                setPlaced(true);
               }}
               height={Math.min(380, height * 0.42)}
               width={width - 32}
             />
-            <View style={st.row}>
-              <Ionicons name="location" size={18} color={colors.ink} />
-              <View style={{ flex: 1 }}>
-                <Text style={st.place}>{name ?? '…'}</Text>
-                <Text style={label}>
-                  {km < 0.5 ? 'Tout près de toi' : `À ${km.toFixed(1).replace('.', ',')} km de toi`}
+            {placed ? (
+              <View style={st.row}>
+                <Ionicons name="location" size={18} color={colors.ink} />
+                <View style={{ flex: 1 }}>
+                  <Text style={st.place}>{name ?? '…'}</Text>
+                  <Text style={label}>
+                    {km < 1
+                      ? `À ${Math.round(km * 1000)} m de toi`
+                      : `À ${km.toFixed(1).replace('.', ',')} km de toi`}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <Text style={st.hint}>
+                Touche la carte pour poser ton pin : un café, un parc, un lieu qui te ressemble.
+              </Text>
+            )}
+            {nearYou && (
+              <View style={st.warn}>
+                <Ionicons name="warning-outline" size={18} color={colors.ink} />
+                <Text style={st.warnText}>
+                  Ce pin est tout près de là où tu es. Tout le monde pourra le voir : ne le mets pas
+                  chez toi.
                 </Text>
               </View>
-            </View>
+            )}
             <PrimaryButton
               big
               label="Mettre mon cerveau ici"
-              style={{ alignSelf: 'center', marginTop: 6 }}
+              style={{ alignSelf: 'center', marginTop: 6, opacity: placed ? 1 : 0.4 }}
               onPress={() => {
+                if (!placed) return;
                 tap('medium');
-                onSave({ ...roundPlace(chosen), label: name ?? 'Lieu choisi', setAt: Date.now() });
+                onSave({ ...pinPlace(chosen), label: name ?? 'Lieu choisi', setAt: Date.now() });
               }}
             />
           </>
@@ -184,7 +211,7 @@ export function PlacePicker({
           </View>
         )}
         <Text style={[label, st.privacy]}>
-          Ta position exacte n’est jamais enregistrée · seul ce point est gardé, arrondi à 1 km
+          Ta position n’est jamais enregistrée · seul ton pin est gardé, visible par tous
         </Text>
       </View>
     </Modal>
@@ -217,4 +244,14 @@ const makeStyles = (c: Palette) =>
     noticeText: { fontSize: 14, lineHeight: 20, color: c.muted, textAlign: 'center' },
     link: { fontSize: 15, fontWeight: '600', color: c.ink, textDecorationLine: 'underline' },
     privacy: { textAlign: 'center' },
+    hint: { fontSize: 15, lineHeight: 21, color: c.ink, fontWeight: '600', textAlign: 'center' },
+    warn: {
+      flexDirection: 'row',
+      gap: 10,
+      alignItems: 'flex-start',
+      padding: 12,
+      borderRadius: radius.md,
+      backgroundColor: c.field,
+    },
+    warnText: { flex: 1, fontSize: 13, lineHeight: 18, color: c.ink },
   });
